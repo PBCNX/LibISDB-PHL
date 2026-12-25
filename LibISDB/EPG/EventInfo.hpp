@@ -181,6 +181,10 @@ namespace LibISDB
 	bool EPGTimeToLocalTime(const DateTime &EPGTime, ReturnArg<DateTime> LocalTime);
 	bool GetCurrentEPGTime(ReturnArg<DateTime> Time);
 
+	// EPG time base: minutes from UTC. Default 540 (UTC+9, upstream); Philippine EIT 0. Not in the file; set by the reader.
+	void SetEPGTimeBase(int Minutes);
+	int GetEPGTimeBase();
+
 	struct EventExtendedTextItem {
 		ARIBString Description;
 		ARIBString Text;

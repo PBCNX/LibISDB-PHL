@@ -16,6 +16,7 @@
   along with this program; if not, write to the Free Software
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
+// AAC-LATM/LOAS path adapted from TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   AACDecoder_FDK.hpp
@@ -64,6 +65,12 @@ namespace LibISDB::DirectShow
 		bool OpenDecoder() override;
 		void CloseDecoder() override;
 		bool DecodeFrame(const ADTSFrame *pFrame, ReturnArg<DecodeFrameInfo> Info) override;
+		bool DecodeStream(const uint8_t *pData, size_t *pDataSize, ReturnArg<DecodeFrameInfo> Info) override;
+		bool UseStreamDecode() const noexcept override { return m_LATMMode; }
+		bool OnADTSParseFailure(const uint8_t *pData, size_t DataSize) override;
+
+		bool m_HasDecodedFrame = false;
+		int m_SyncErrorCount = 0;
 
 		HANDLE_AACDECODER m_hDecoder;
 		uint8_t m_LastChannelConfig;

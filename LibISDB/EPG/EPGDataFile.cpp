@@ -31,6 +31,7 @@
 #include "../Utilities/CRC.hpp"
 #include <new>
 #include "../Base/DebugDef.hpp"
+#include "../LibISDBLocalize.hpp"
 
 
 namespace LibISDB
@@ -440,22 +441,22 @@ bool EPGDataFile::Load()
 		FileOpenFlags |= FileStream::OpenFlag::PriorityIdle;
 
 	if (!File.Open(m_FileName, FileOpenFlags)) {
-		Log(Logger::LogType::Error, LIBISDB_STR("EPGファイルを開けません。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("Cannot open the EPG file."), LIBISDB_STR("EPGファイルを開けません。")));
 		return false;
 	}
 
 	EPGData::FileHeader FileHeader;
 
 	if (File.Read(&FileHeader, sizeof(EPGData::FileHeader)) != sizeof(EPGData::FileHeader)) {
-		Log(Logger::LogType::Error, LIBISDB_STR("EPGファイルのヘッダを読み込めません。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("Cannot read the EPG file header."), LIBISDB_STR("EPGファイルのヘッダを読み込めません。")));
 		return false;
 	}
 	if (std::memcmp(FileHeader.Type, EPGData::FileHeader_Type, sizeof(FileHeader.Type)) != 0) {
-		Log(Logger::LogType::Error, LIBISDB_STR("EPGファイルが未知の形式のため読み込めません。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("Cannot read the EPG file: unknown format."), LIBISDB_STR("EPGファイルが未知の形式のため読み込めません。")));
 		return false;
 	}
 	if (FileHeader.Version > EPGData::FileHeader_Version) {
-		Log(Logger::LogType::Error, LIBISDB_STR("EPGファイルが非対応のバージョンのため読み込めません。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("Cannot read the EPG file: unsupported version."), LIBISDB_STR("EPGファイルが非対応のバージョンのため読み込めません。")));
 		return false;
 	}
 
@@ -560,7 +561,7 @@ bool EPGDataFile::Save()
 				FileStream::OpenFlag::Write |
 				FileStream::OpenFlag::Create |
 				FileStream::OpenFlag::Truncate)) {
-		Log(Logger::LogType::Error, LIBISDB_STR("EPGファイルが開けません。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("Cannot create the EPG file."), LIBISDB_STR("EPGファイルが開けません。")));
 		return false;
 	}
 
@@ -1058,22 +1059,22 @@ void EPGDataFile::ExceptionLog(Exception Code)
 
 	switch (Code) {
 	case Exception::Read:
-		pText = LIBISDB_STR("EPGファイルの読み込みエラーが発生しました。");
+		pText = UiText(LIBISDB_STR("Cannot read the EPG file."), LIBISDB_STR("EPGファイルの読み込みエラーが発生しました。"));
 		break;
 	case Exception::Write:
-		pText = LIBISDB_STR("EPGファイルの書き出しエラーが発生しました。");
+		pText = UiText(LIBISDB_STR("Cannot write the EPG file."), LIBISDB_STR("EPGファイルの書き出しエラーが発生しました。"));
 		break;
 	case Exception::Seek:
-		pText = LIBISDB_STR("EPGファイルのシークエラーが発生しました。");
+		pText = UiText(LIBISDB_STR("Cannot seek in the EPG file."), LIBISDB_STR("EPGファイルのシークエラーが発生しました。"));
 		break;
 	case Exception::MemoryAllocate:
-		pText = LIBISDB_STR("メモリが確保できません。");
+		pText = UiText(LIBISDB_STR("Cannot allocate memory."), LIBISDB_STR("メモリが確保できません。"));
 		break;
 	case Exception::FormatError:
-		pText = LIBISDB_STR("EPGファイルにエラーがあります。");
+		pText = UiText(LIBISDB_STR("The EPG file has an error."), LIBISDB_STR("EPGファイルにエラーがあります。"));
 		break;
 	case Exception::Internal:
-		pText = LIBISDB_STR("内部エラーが発生しました。");
+		pText = UiText(LIBISDB_STR("An internal error occurred."), LIBISDB_STR("内部エラーが発生しました。"));
 		break;
 	default:
 		return;

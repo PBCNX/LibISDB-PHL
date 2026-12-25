@@ -35,6 +35,7 @@
 #include "../DirectShowUtilities.hpp"
 #include "../../../../Utilities/Lock.hpp"
 #include "../../../../Base/DebugDef.hpp"
+#include "../../../../LibISDBLocalize.hpp"
 
 
 namespace LibISDB::DirectShow
@@ -727,13 +728,13 @@ bool VideoRenderer_VMR9Renderless::Initialize(
 		CLSID_VideoMixingRenderer9, nullptr, CLSCTX_INPROC_SERVER,
 		IID_PPV_ARGS(m_Renderer.GetPP()));
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("VMR-9のインスタンスを作成できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot create the VMR-9 instance."), LIBISDB_STR("VMR-9のインスタンスを作成できません。")));
 		return false;
 	}
 	hr = pGraphBuilder->AddFilter(m_Renderer.Get(), L"VMR9");
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("VMR-9をフィルタグラフに追加できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot add the VMR-9 to the filter graph."), LIBISDB_STR("VMR-9をフィルタグラフに追加できません。")));
 		return false;
 	}
 
@@ -741,7 +742,7 @@ bool VideoRenderer_VMR9Renderless::Initialize(
 	hr = m_Renderer.QueryInterface(&pFilterConfig);
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("IVMRFilterConfig9 を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IVMRFilterConfig9."), LIBISDB_STR("IVMRFilterConfig9 を取得できません。")));
 		return false;
 	}
 	pFilterConfig->SetRenderingMode(VMR9Mode_Renderless);
@@ -751,7 +752,7 @@ bool VideoRenderer_VMR9Renderless::Initialize(
 	hr = m_Renderer.QueryInterface(&pSurfaceAllocatorNotify);
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("IVMRSurfaceAllocatorNotify9を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IVMRSurfaceAllocatorNotify9."), LIBISDB_STR("IVMRSurfaceAllocatorNotify9を取得できません。")));
 		return false;
 	}
 	m_Allocator.Attach(new VMR9Allocator(&hr, hwndRender));
@@ -763,13 +764,13 @@ bool VideoRenderer_VMR9Renderless::Initialize(
 	IFilterGraph2 *pFilterGraph2;
 	hr = pGraphBuilder->QueryInterface(IID_PPV_ARGS(&pFilterGraph2));
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("IFilterGraph2を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IFilterGraph2."), LIBISDB_STR("IFilterGraph2を取得できません。")));
 		return false;
 	}
 	hr = pFilterGraph2->RenderEx(pInputPin, AM_RENDEREX_RENDERTOEXISTINGRENDERERS, nullptr);
 	pFilterGraph2->Release();
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("映像レンダラを構築できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot build the video renderer."), LIBISDB_STR("映像レンダラを構築できません。")));
 		return false;
 	}
 

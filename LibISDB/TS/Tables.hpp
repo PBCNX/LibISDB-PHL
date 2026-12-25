@@ -418,6 +418,9 @@ namespace LibISDB
 	public:
 		static constexpr uint8_t TABLE_ID = 0x73_u8;
 
+		// GetLocalTimeOffset(): first country match, any region. +08:00 is sent in regions 0 and 1, so don't fix a region.
+		static constexpr uint8_t COUNTRY_REGION_ANY = 0xFF_u8;
+
 		TOTTable();
 
 	// PSISingleTable
@@ -434,6 +437,8 @@ namespace LibISDB
 
 		DateTime m_DateTime;               /**< JST_time */
 		DescriptorBlock m_DescriptorBlock; /**< 記述子 */
+		LocalTimeOffsetDescriptor m_NestedOffset;
+		bool m_fHasNestedOffset = false;
 	};
 
 	/** CDT テーブルクラス */

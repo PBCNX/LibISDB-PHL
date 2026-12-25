@@ -28,6 +28,7 @@
 #include "../../../../LibISDBWindows.hpp"
 #include "VideoRenderer_MPCVideoRenderer.hpp"
 #include "../../../../Base/DebugDef.hpp"
+#include "../../../../LibISDBLocalize.hpp"
 
 
 namespace LibISDB::DirectShow
@@ -51,13 +52,13 @@ bool VideoRenderer_MPCVideoRenderer::InitializeBeforeConnect(HWND hwndRender)
 	COMPointer<IVideoWindow> VideoWindow;
 	const HRESULT hr = m_Renderer->QueryInterface(IID_PPV_ARGS(VideoWindow.GetPP()));
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("MPC Video Renderer の IVideoWindow を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IVideoWindow from MPC Video Renderer."), LIBISDB_STR("MPC Video Renderer の IVideoWindow を取得できません。")));
 		return false;
 	}
 
 	const HRESULT OwnerResult = VideoWindow->put_Owner(reinterpret_cast<OAHWND>(hwndRender));
 	if (FAILED(OwnerResult)) {
-		SetHRESULTError(OwnerResult, LIBISDB_STR("MPC Video Renderer の表示ウィンドウを設定できません。"));
+		SetHRESULTError(OwnerResult, UiText(LIBISDB_STR("Cannot set the display window of MPC Video Renderer."), LIBISDB_STR("MPC Video Renderer の表示ウィンドウを設定できません。")));
 		return false;
 	}
 
@@ -85,7 +86,7 @@ bool VideoRenderer_MPCVideoRenderer::Initialize(
 		wc.lpszMenuName = nullptr;
 		wc.lpszClassName = MPCVR_VIDEO_WINDOW_CLASS;
 		if (::RegisterClass(&wc) == 0) {
-			SetWin32Error(::GetLastError(), LIBISDB_STR("MPCVRウィンドウクラスを登録できません。"));
+			SetWin32Error(::GetLastError(), UiText(LIBISDB_STR("Cannot register the MPCVR window class."), LIBISDB_STR("MPCVRウィンドウクラスを登録できません。")));
 			return false;
 		}
 		Registered = true;
@@ -96,7 +97,7 @@ bool VideoRenderer_MPCVideoRenderer::Initialize(
 		WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, 0, 0,
 		hwndRender, nullptr, hinst, this);
 	if (m_hwndVideo == nullptr) {
-		SetWin32Error(::GetLastError(), LIBISDB_STR("MPCVRウィンドウを作成できません。"));
+		SetWin32Error(::GetLastError(), UiText(LIBISDB_STR("Cannot create the MPCVR window."), LIBISDB_STR("MPCVRウィンドウを作成できません。")));
 		return false;
 	}
 

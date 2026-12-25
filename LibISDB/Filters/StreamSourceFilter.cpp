@@ -28,6 +28,7 @@
 #include "StreamSourceFilter.hpp"
 #include "../Base/StandardStream.hpp"
 #include "../Base/DebugDef.hpp"
+#include "../LibISDBLocalize.hpp"
 
 
 namespace LibISDB
@@ -62,7 +63,7 @@ void StreamSourceFilter::ResetGraph()
 	if (IsStarted()) {
 		AddRequest(RequestType::Reset);
 		if (!WaitAllRequests(m_RequestTimeout)) {
-			Log(Logger::LogType::Error, LIBISDB_STR("ストリーム読み込みスレッドが応答しません。"));
+			Log(Logger::LogType::Error, UiText(LIBISDB_STR("The stream reading thread is not responding."), LIBISDB_STR("ストリーム読み込みスレッドが応答しません。")));
 		}
 	} else {
 		ResetDownstreamFilters();
@@ -204,11 +205,11 @@ bool StreamSourceFilter::CloseSource()
 
 	if (IsStarted()) {
 		// ストリーム読み込みスレッド停止
-		Log(Logger::LogType::Information, LIBISDB_STR("ストリーム読み込みスレッドを停止しています..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Stopping the stream reading thread..."), LIBISDB_STR("ストリーム読み込みスレッドを停止しています...")));
 		AddRequest(RequestType::End);
 		if (!Wait(std::chrono::milliseconds(5 * 1000))) {
 			// スレッド強制終了
-			Log(Logger::LogType::Warning, LIBISDB_STR("ストリーム読み込みスレッドが応答しないため強制終了します。"));
+			Log(Logger::LogType::Warning, UiText(LIBISDB_STR("The stream reading thread is not responding; terminating it."), LIBISDB_STR("ストリーム読み込みスレッドが応答しないため強制終了します。")));
 			Terminate();
 		} else {
 			Stop();
@@ -277,7 +278,7 @@ void StreamSourceFilter::ThreadMain()
 	try {
 		StreamingMain();
 	} catch (...) {
-		Log(Logger::LogType::Error, LIBISDB_STR("ストリーム処理で例外が発生しました。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("An exception occurred while processing the stream."), LIBISDB_STR("ストリーム処理で例外が発生しました。")));
 	}
 
 	LIBISDB_TRACE(LIBISDB_STR("StreamSourceFilter::ThreadMain() end\n"));

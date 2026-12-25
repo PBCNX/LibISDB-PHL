@@ -28,6 +28,7 @@
 #include "TSInformation.hpp"
 #include "../Utilities/StringUtilities.hpp"
 #include "../Base/DebugDef.hpp"
+#include "../LibISDBLocalize.hpp"
 
 
 namespace LibISDB
@@ -265,6 +266,8 @@ bool GetLanguageText_ja(
 		{LANGUAGE_CODE_KOR, LIBISDB_STR("韓国語"),       LIBISDB_STR("韓国語"), LIBISDB_STR("韓")},
 		{LANGUAGE_CODE_POR, LIBISDB_STR("ポルトガル語"), LIBISDB_STR("葡語"),   LIBISDB_STR("葡")},
 		{LANGUAGE_CODE_SPA, LIBISDB_STR("スペイン語"),   LIBISDB_STR("西語"),   LIBISDB_STR("西")},
+		{LANGUAGE_CODE_TGL, LIBISDB_STR("タガログ語"),   LIBISDB_STR("タガログ語"), LIBISDB_STR("タガ")},
+		{LANGUAGE_CODE_FIL, LIBISDB_STR("フィリピノ語"), LIBISDB_STR("フィリピノ語"), LIBISDB_STR("フィリ")},
 		{LANGUAGE_CODE_ETC, LIBISDB_STR("外国語"),       LIBISDB_STR("外国語"), LIBISDB_STR("外")},
 	};
 
@@ -289,6 +292,64 @@ bool GetLanguageText_ja(
 	}
 
 	return LanguageCodeToText(LanguageCode, pText, MaxText);
+}
+
+
+// English names for the host UI; same rows as the Japanese table above.
+static bool GetLanguageText_en(
+	uint32_t LanguageCode, CharType *pText, size_t MaxText, LanguageTextType Type)
+{
+	static const struct {
+		uint32_t LanguageCode;
+		const CharType *pLongText;
+		const CharType *pSimpleText;
+		const CharType *pShortText;
+	} LanguageList[] = {
+		{LANGUAGE_CODE_JPN, LIBISDB_STR("Japanese"),   LIBISDB_STR("Japanese"),   LIBISDB_STR("Jpn")},
+		{LANGUAGE_CODE_ENG, LIBISDB_STR("English"),    LIBISDB_STR("English"),    LIBISDB_STR("Eng")},
+		{LANGUAGE_CODE_DEU, LIBISDB_STR("German"),     LIBISDB_STR("German"),     LIBISDB_STR("Deu")},
+		{LANGUAGE_CODE_FRA, LIBISDB_STR("French"),     LIBISDB_STR("French"),     LIBISDB_STR("Fra")},
+		{LANGUAGE_CODE_ITA, LIBISDB_STR("Italian"),    LIBISDB_STR("Italian"),    LIBISDB_STR("Ita")},
+		{LANGUAGE_CODE_RUS, LIBISDB_STR("Russian"),    LIBISDB_STR("Russian"),    LIBISDB_STR("Rus")},
+		{LANGUAGE_CODE_ZHO, LIBISDB_STR("Chinese"),    LIBISDB_STR("Chinese"),    LIBISDB_STR("Chi")},
+		{LANGUAGE_CODE_KOR, LIBISDB_STR("Korean"),     LIBISDB_STR("Korean"),     LIBISDB_STR("Kor")},
+		{LANGUAGE_CODE_POR, LIBISDB_STR("Portuguese"), LIBISDB_STR("Portuguese"), LIBISDB_STR("Por")},
+		{LANGUAGE_CODE_SPA, LIBISDB_STR("Spanish"),    LIBISDB_STR("Spanish"),    LIBISDB_STR("Spa")},
+		{LANGUAGE_CODE_TGL, LIBISDB_STR("Tagalog"),    LIBISDB_STR("Tagalog"),    LIBISDB_STR("Tgl")},
+		{LANGUAGE_CODE_FIL, LIBISDB_STR("Filipino"),   LIBISDB_STR("Filipino"),   LIBISDB_STR("Fil")},
+		{LANGUAGE_CODE_ETC, LIBISDB_STR("Other language"), LIBISDB_STR("Other"),   LIBISDB_STR("Oth")},
+	};
+
+	if ((pText == nullptr) || (MaxText < 1))
+		return false;
+
+	for (size_t i = 0; i < std::size(LanguageList); i++) {
+		if (LanguageList[i].LanguageCode == LanguageCode) {
+			const CharType *pLang;
+
+			switch (Type) {
+			default:
+			case LanguageTextType::Long:   pLang = LanguageList[i].pLongText;   break;
+			case LanguageTextType::Simple: pLang = LanguageList[i].pSimpleText; break;
+			case LanguageTextType::Short:  pLang = LanguageList[i].pShortText;  break;
+			}
+
+			StringCopy(pText, pLang, MaxText);
+
+			return true;
+		}
+	}
+
+	return LanguageCodeToText(LanguageCode, pText, MaxText);
+}
+
+
+bool GetLanguageText(
+	uint32_t LanguageCode, CharType *pText, size_t MaxText, LanguageTextType Type)
+{
+	return IsUiEnglish()
+		? GetLanguageText_en(LanguageCode, pText, MaxText, Type)
+		: GetLanguageText_ja(LanguageCode, pText, MaxText, Type);
 }
 
 

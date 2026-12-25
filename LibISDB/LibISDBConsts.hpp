@@ -156,6 +156,9 @@ namespace LibISDB
 	constexpr uint32_t LANGUAGE_CODE_KOR     = 0x6B6F72_u32; // 韓国語
 	constexpr uint32_t LANGUAGE_CODE_POR     = 0x706F72_u32; // ポルトガル語
 	constexpr uint32_t LANGUAGE_CODE_SPA     = 0x737061_u32; // スペイン語
+	// フィリピン向け (ISO 639-2 の tgl/fil)。ISDB-T 標準は英語とタガログ語を要求する (NTC MC 02-03-2016 Annex A item 12)。
+	constexpr uint32_t LANGUAGE_CODE_TGL     = 0x74676C_u32;
+	constexpr uint32_t LANGUAGE_CODE_FIL     = 0x66696C_u32;
 	constexpr uint32_t LANGUAGE_CODE_ETC     = 0x657463_u32; // その他
 	constexpr uint32_t LANGUAGE_CODE_INVALID = 0x000000_u32; // 無効
 

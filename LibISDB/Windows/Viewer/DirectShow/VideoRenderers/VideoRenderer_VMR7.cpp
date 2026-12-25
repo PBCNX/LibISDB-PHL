@@ -34,6 +34,7 @@
 */
 #include "../DirectShowUtilities.hpp"
 #include "../../../../Base/DebugDef.hpp"
+#include "../../../../LibISDBLocalize.hpp"
 
 
 namespace LibISDB::DirectShow
@@ -54,7 +55,7 @@ bool VideoRenderer_VMR7::Initialize(
 		CLSID_VideoMixingRenderer, nullptr, CLSCTX_INPROC_SERVER,
 		IID_PPV_ARGS(m_Renderer.GetPP()));
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("VMRのインスタンスを作成できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot create the VMR instance."), LIBISDB_STR("VMRのインスタンスを作成できません。")));
 		return false;
 	}
 
@@ -62,7 +63,7 @@ bool VideoRenderer_VMR7::Initialize(
 	hr = m_Renderer.QueryInterface(&pFilterConfig);
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("IVMRFilterConfigを取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IVMRFilterConfig."), LIBISDB_STR("IVMRFilterConfigを取得できません。")));
 		return false;
 	}
 #ifdef IMAGE_MIXER_VMR7_SUPPORTED
@@ -85,7 +86,7 @@ bool VideoRenderer_VMR7::Initialize(
 	hr = m_Renderer.QueryInterface(&pWindowlessControl);
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("IVMRWindowlessControlを取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IVMRWindowlessControl."), LIBISDB_STR("IVMRWindowlessControlを取得できません。")));
 		return false;
 	}
 	pWindowlessControl->SetVideoClippingWindow(hwndRender);
@@ -99,7 +100,7 @@ bool VideoRenderer_VMR7::Initialize(
 	hr = pGraphBuilder->AddFilter(m_Renderer.Get(), L"VMR7");
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("VMRをフィルタグラフに追加できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot add the VMR to the filter graph."), LIBISDB_STR("VMRをフィルタグラフに追加できません。")));
 		return false;
 	}
 
@@ -107,14 +108,14 @@ bool VideoRenderer_VMR7::Initialize(
 	hr = pGraphBuilder->QueryInterface(IID_PPV_ARGS(&pFilterGraph2));
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("IFilterGraph2を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IFilterGraph2."), LIBISDB_STR("IFilterGraph2を取得できません。")));
 		return false;
 	}
 	hr = pFilterGraph2->RenderEx(pInputPin, AM_RENDEREX_RENDERTOEXISTINGRENDERERS, nullptr);
 	pFilterGraph2->Release();
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("映像レンダラを構築できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot build the video renderer."), LIBISDB_STR("映像レンダラを構築できません。")));
 		return false;
 	}
 

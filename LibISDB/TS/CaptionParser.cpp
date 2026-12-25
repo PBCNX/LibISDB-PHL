@@ -34,6 +34,21 @@
 namespace LibISDB
 {
 
+namespace
+{
+
+// TCS=0 の 8 ビットテキストを Latin とする言語コード。上流 POR/SPA 同様、言語コードのみで判断しバイト列の推測はしない。
+// 本文に符号切り替えがあればそちらが優先され、指定付きの字幕は変わらない。
+bool IsLatinTextLanguageCode(uint32_t LanguageCode)
+{
+	return LanguageCode == LANGUAGE_CODE_ENG
+		|| LanguageCode == LANGUAGE_CODE_TGL
+		|| LanguageCode == LANGUAGE_CODE_FIL;
+}
+
+}
+
+
 
 CaptionParser::CaptionParser(bool OneSeg) noexcept
 	: m_PESParser(this)
@@ -316,6 +331,8 @@ bool CaptionParser::ParseUnitData(const uint8_t *pData, uint32_t *pDataSize, uin
 				const LanguageInfo &Info = m_LanguageList[LangIndex];
 				if (Info.TCS == 1)
 					Flags |= ARIBStringDecoder::DecodeFlag::UCS;
+				else if (IsLatinTextLanguageCode(Info.LanguageCode))
+					Flags |= ARIBStringDecoder::DecodeFlag::Latin;
 				if ((Info.LanguageCode == LANGUAGE_CODE_POR) || (Info.LanguageCode == LANGUAGE_CODE_SPA))
 					Flags |= ARIBStringDecoder::DecodeFlag::Latin;
 			}

@@ -16,6 +16,7 @@
   along with this program; if not, write to the Free Software
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
+// AAC-LATM/LOAS path adapted from TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   AudioDecoderFilter.cpp
@@ -336,10 +337,8 @@ HRESULT AudioDecoderFilter::Transform(IMediaSample *pIn, IMediaSample *pOut)
 		CAutoLock Lock(&m_cPropLock);
 
 		if (!m_Decoder) {
-			m_Decoder.reset(CreateDecoder(m_DecoderType));
-			if (!m_Decoder)
+			if (!CreateAndOpenDecoder(m_DecoderType))
 				return E_UNEXPECTED;
-			m_Decoder->Open();
 		}
 
 		REFERENCE_TIME rtStart, rtEnd;
@@ -373,16 +372,19 @@ HRESULT AudioDecoderFilter::Transform(IMediaSample *pIn, IMediaSample *pOut)
 
 	hr = S_OK;
 
-	while (InDataPos < InSize) {
+	constexpr int MAX_DECODE_LOOPS = 64;
+
+	for (int LoopCount = 0; LoopCount < MAX_DECODE_LOOPS; ++LoopCount) {
 		AudioDecoder::DecodeFrameInfo FrameInfo;
 
 		{
 			CAutoLock Lock(&m_cPropLock);
 
-			const size_t DataSize = InSize - InDataPos;
+			const size_t DataSize = (InDataPos < InSize) ? (InSize - InDataPos) : 0;
 			size_t DecodeSize = DataSize;
-			if (!m_Decoder->Decode(&pInData[InDataPos], &DecodeSize, &FrameInfo)) {
-				if (DecodeSize < DataSize) {
+			const uint8_t *pData = (DataSize > 0) ? &pInData[InDataPos] : nullptr;
+			if (!m_Decoder->Decode(pData, &DecodeSize, &FrameInfo)) {
+				if (DecodeSize < DataSize && DecodeSize > 0) {
 					InDataPos += DecodeSize;
 					continue;
 				}
@@ -390,8 +392,11 @@ HRESULT AudioDecoderFilter::Transform(IMediaSample *pIn, IMediaSample *pOut)
 			}
 			InDataPos += DecodeSize;
 
-			if (FrameInfo.SampleCount == 0)
+			if (FrameInfo.SampleCount == 0) {
+				if (DecodeSize == 0)
+					break;
 				continue;
+			}
 
 			if (FrameInfo.Discontinuity)
 				m_Discontinuity = true;
@@ -524,11 +529,8 @@ bool AudioDecoderFilter::SetDecoderType(DecoderType Type)
 	CAutoLock AutoLock(&m_cPropLock);
 
 	if (m_Decoder) {
-		AudioDecoder *pDecoder = CreateDecoder(Type);
-		if (!pDecoder)
+		if (!CreateAndOpenDecoder(Type))
 			return false;
-		m_Decoder.reset(pDecoder);
-		m_Decoder->Open();
 	}
 
 	m_DecoderType = Type;
@@ -1359,6 +1361,29 @@ void AudioDecoderFilter::SelectDualMonoStereoMode()
 	case DualMonoMode::Sub:  m_StereoMode = StereoMode::Right;  break;
 	case DualMonoMode::Both: m_StereoMode = StereoMode::Stereo; break;
 	}
+}
+
+
+bool AudioDecoderFilter::CreateAndOpenDecoder(DecoderType Type)
+{
+	AudioDecoder *pDecoder = CreateDecoder(Type);
+	if (!pDecoder)
+		return false;
+	if (Type == DecoderType::AAC
+#ifdef LIBISDB_HAS_FDK_AAC
+			|| Type == DecoderType::FDK_AAC
+#endif
+			) {
+		static_cast<AACDecoder *>(pDecoder)->SetLATMMode(m_LATMMode);
+	}
+	m_Decoder.reset(pDecoder);
+	if (!m_Decoder->Open()) {
+		// Never keep a decoder that failed to open: Decode() would fail silently.
+		// Release it so the caller can report the failure (Transform returns E_UNEXPECTED) or retry next time.
+		m_Decoder.reset();
+		return false;
+	}
+	return true;
 }
 
 

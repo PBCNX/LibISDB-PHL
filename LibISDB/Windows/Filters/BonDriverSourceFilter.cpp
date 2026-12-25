@@ -26,6 +26,7 @@
 
 #include "../../LibISDBPrivate.hpp"
 #include "../../LibISDBWindows.hpp"
+#include "../../LibISDBLocalize.hpp"
 #include "BonDriverSourceFilter.hpp"
 #include "../../Utilities/StringFormat.hpp"
 #include <thread>
@@ -67,7 +68,7 @@ void BonDriverSourceFilter::Reset()
 		return;
 
 	if (HasPendingRequest()) {
-		Log(Logger::LogType::Error, LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("Cannot make a new request: the previous one has not completed."), LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。")));
 		return;
 	}
 
@@ -77,7 +78,7 @@ void BonDriverSourceFilter::Reset()
 	AddRequest(Request);
 
 	if (!WaitAllRequests(m_RequestTimeout)) {
-		Log(Logger::LogType::Error, LIBISDB_STR("ストリーム受信スレッドが応答しません。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("The stream receiving thread is not responding."), LIBISDB_STR("ストリーム受信スレッドが応答しません。")));
 	}
 }
 
@@ -91,7 +92,7 @@ void BonDriverSourceFilter::ResetGraph()
 		m_EventListenerList.CallEventListener(&SourceFilter::EventListener::OnGraphReset, this);
 	} else {
 		if (HasPendingRequest()) {
-			Log(Logger::LogType::Error, LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。"));
+			Log(Logger::LogType::Error, UiText(LIBISDB_STR("Cannot make a new request: the previous one has not completed."), LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。")));
 			return;
 		}
 
@@ -101,7 +102,7 @@ void BonDriverSourceFilter::ResetGraph()
 		AddRequests(Request, 2);
 
 		if (!WaitAllRequests(m_RequestTimeout)) {
-			Log(Logger::LogType::Error, LIBISDB_STR("ストリーム受信スレッドが応答しません。"));
+			Log(Logger::LogType::Error, UiText(LIBISDB_STR("The stream receiving thread is not responding."), LIBISDB_STR("ストリーム受信スレッドが応答しません。")));
 		}
 	}
 }
@@ -125,7 +126,7 @@ bool BonDriverSourceFilter::StartStreaming()
 	}
 
 	if (HasPendingRequest()) {
-		SetError(ErrorCode::Pending, LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。"));
+		SetError(ErrorCode::Pending, UiText(LIBISDB_STR("Cannot make a new request: the previous one has not completed."), LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。")));
 		return false;
 	}
 
@@ -206,45 +207,56 @@ bool BonDriverSourceFilter::IsSourceOpen() const
 bool BonDriverSourceFilter::LoadBonDriver(const String &FileName)
 {
 	if (m_BonDriver.IsLoaded()) {
-		SetError(ErrorCode::AlreadyLoaded, LIBISDB_STR("既に読み込まれています。"));
+		SetError(ErrorCode::AlreadyLoaded, UiText(LIBISDB_STR("Already loaded."), LIBISDB_STR("既に読み込まれています。")));
 		return false;
 	}
 
 	if (FileName.empty()) {
-		SetError(std::errc::invalid_argument, LIBISDB_STR("ファイルが指定されていません。"));
+		SetError(std::errc::invalid_argument, UiText(LIBISDB_STR("No file was specified."), LIBISDB_STR("ファイルが指定されていません。")));
 		return false;
 	}
 
-	Log(Logger::LogType::Information, LIBISDB_STR("BonDriver \"{}\" を読み込みます..."), FileName);
+	Log(Logger::LogType::Information, UiText(LIBISDB_STR("Loading BonDriver \"{}\"..."), LIBISDB_STR("BonDriver \"{}\" を読み込みます...")), FileName);
 
 	if (!m_BonDriver.Load(FileName)) {
 		const DWORD ErrorCode = ::GetLastError();
 		CharType Text[MAX_PATH + 64];
 
-		StringFormat(Text, LIBISDB_STR("\"{}\" が読み込めません。"), FileName);
+		// std::format needs a compile-time format string, so the language branch picks a literal.
+		if (IsUiEnglish())
+			StringFormat(Text, LIBISDB_STR("Cannot load \"{}\""), FileName);
+		else
+			StringFormat(Text, LIBISDB_STR("\"{}\" が読み込めません。"), FileName);
 		SetError(ErrorCode, std::system_category(), Text);
 
 		switch (ErrorCode) {
 		case ERROR_MOD_NOT_FOUND:
-			SetErrorAdvise(LIBISDB_STR("ファイルが見つかりません。"));
+			SetErrorAdvise(UiText(LIBISDB_STR("The file was not found."), LIBISDB_STR("ファイルが見つかりません。")));
 			break;
 
 		case ERROR_BAD_EXE_FORMAT:
 			SetErrorAdvise(
 #ifndef _WIN64
-				LIBISDB_STR("32")
+				UiText(
+					LIBISDB_STR("This may not be a 32-bit BonDriver, or the file may be corrupt."),
+					LIBISDB_STR("32") LIBISDB_STR("ビット用の BonDriver ではないか、ファイルが破損している可能性があります。"))
 #else
-				LIBISDB_STR("64")
+				UiText(
+					LIBISDB_STR("This may not be a 64-bit BonDriver, or the file may be corrupt."),
+					LIBISDB_STR("64") LIBISDB_STR("ビット用の BonDriver ではないか、ファイルが破損している可能性があります。"))
 #endif
-				LIBISDB_STR("ビット用の BonDriver ではないか、ファイルが破損している可能性があります。"));
+			);
 			break;
 
 		case ERROR_SXS_CANT_GEN_ACTCTX:
-			SetErrorAdvise(LIBISDB_STR("この BonDriver に必要なランタイムがインストールされていない可能性があります。"));
+			SetErrorAdvise(UiText(LIBISDB_STR("The runtime required by this BonDriver may not be installed."), LIBISDB_STR("この BonDriver に必要なランタイムがインストールされていない可能性があります。")));
 			break;
 
 		default:
-			StringFormat(Text, LIBISDB_STR("エラーコード: {:#x}"), ErrorCode);
+			if (IsUiEnglish())
+				StringFormat(Text, LIBISDB_STR("Error code: {:#x}"), ErrorCode);
+			else
+				StringFormat(Text, LIBISDB_STR("エラーコード: {:#x}"), ErrorCode);
 			SetErrorAdvise(Text);
 		}
 
@@ -253,7 +265,7 @@ bool BonDriverSourceFilter::LoadBonDriver(const String &FileName)
 		return false;
 	}
 
-	Log(Logger::LogType::Information, LIBISDB_STR("BonDriver を読み込みました。"));
+	Log(Logger::LogType::Information, UiText(LIBISDB_STR("The BonDriver has been loaded."), LIBISDB_STR("BonDriver を読み込みました。")));
 
 	ResetError();
 
@@ -266,9 +278,9 @@ bool BonDriverSourceFilter::UnloadBonDriver()
 	if (m_BonDriver.IsLoaded()) {
 		CloseTuner();
 
-		Log(Logger::LogType::Information, LIBISDB_STR("BonDriver を解放します..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Releasing the BonDriver..."), LIBISDB_STR("BonDriver を解放します...")));
 		m_BonDriver.Unload();
-		Log(Logger::LogType::Information, LIBISDB_STR("BonDriver を解放しました。"));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("The BonDriver has been released."), LIBISDB_STR("BonDriver を解放しました。")));
 	}
 
 	return true;
@@ -284,20 +296,20 @@ bool BonDriverSourceFilter::IsBonDriverLoaded() const
 bool BonDriverSourceFilter::OpenTuner()
 {
 	if (!m_BonDriver.IsLoaded()) {
-		SetError(ErrorCode::NotLoaded, LIBISDB_STR("BonDriverが読み込まれていません。"));
+		SetError(ErrorCode::NotLoaded, UiText(LIBISDB_STR("The BonDriver is not loaded."), LIBISDB_STR("BonDriverが読み込まれていません。")));
 		return false;
 	}
 
 	// オープンチェック
 	if (m_BonDriver.IsIBonDriverCreated()) {
-		SetError(ErrorCode::TunerAlreadyOpened, LIBISDB_STR("チューナは既に開かれています。"));
+		SetError(ErrorCode::TunerAlreadyOpened, UiText(LIBISDB_STR("The tuner is already open."), LIBISDB_STR("チューナは既に開かれています。")));
 		return false;
 	}
 
-	Log(Logger::LogType::Information, LIBISDB_STR("チューナを開いています..."));
+	Log(Logger::LogType::Information, UiText(LIBISDB_STR("Opening the tuner..."), LIBISDB_STR("チューナを開いています...")));
 
 	if (!m_BonDriver.CreateIBonDriver()) {
-		SetError(ErrorCode::CreateBonDriverFailed, LIBISDB_STR("IBonDriver を作成できません。"));
+		SetError(ErrorCode::CreateBonDriverFailed, UiText(LIBISDB_STR("Cannot create IBonDriver."), LIBISDB_STR("IBonDriver を作成できません。")));
 		return false;
 	}
 
@@ -315,8 +327,8 @@ bool BonDriverSourceFilter::OpenTuner()
 		if (!TunerOpened) {
 			SetError(
 				ErrorCode::TunerOpenFailed,
-				LIBISDB_STR("チューナを開けません。"),
-				LIBISDB_STR("BonDriver にチューナを開くよう要求しましたがエラーが返されました。"));
+				UiText(LIBISDB_STR("Cannot open the tuner."), LIBISDB_STR("チューナを開けません。")),
+				UiText(LIBISDB_STR("The BonDriver was asked to open the tuner but returned an error."), LIBISDB_STR("BonDriver にチューナを開くよう要求しましたがエラーが返されました。")));
 			throw ErrorCode::TunerOpenFailed;
 		}
 
@@ -326,7 +338,7 @@ bool BonDriverSourceFilter::OpenTuner()
 		// ストリーム受信スレッド起動
 		m_IsStreaming.store(false, std::memory_order_release);
 		if (!Start()) {
-			SetError(std::errc::resource_unavailable_try_again, LIBISDB_STR("ストリーム受信スレッドを作成できません。"));
+			SetError(std::errc::resource_unavailable_try_again, UiText(LIBISDB_STR("Cannot create the stream receiving thread."), LIBISDB_STR("ストリーム受信スレッドを作成できません。")));
 			throw std::errc::resource_unavailable_try_again;
 		}
 	} catch (...) {
@@ -336,7 +348,7 @@ bool BonDriverSourceFilter::OpenTuner()
 		return false;
 	}
 
-	Log(Logger::LogType::Information, LIBISDB_STR("チューナを開きました。"));
+	Log(Logger::LogType::Information, UiText(LIBISDB_STR("The tuner is open."), LIBISDB_STR("チューナを開きました。")));
 
 	ResetError();
 
@@ -351,13 +363,13 @@ bool BonDriverSourceFilter::CloseTuner()
 
 	if (IsStarted()) {
 		// ストリーム受信スレッド停止
-		Log(Logger::LogType::Information, LIBISDB_STR("ストリーム受信スレッドを停止しています..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Stopping the stream receiving thread..."), LIBISDB_STR("ストリーム受信スレッドを停止しています...")));
 		StreamingRequest Request;
 		Request.Type = StreamingRequest::RequestType::End;
 		AddRequest(Request);
 		if (!Wait(std::chrono::milliseconds(5 * 1000))) {
 			// スレッド強制終了
-			Log(Logger::LogType::Warning, LIBISDB_STR("ストリーム受信スレッドが応答しないため強制終了します。"));
+			Log(Logger::LogType::Warning, UiText(LIBISDB_STR("The stream receiving thread is not responding; terminating it."), LIBISDB_STR("ストリーム受信スレッドが応答しないため強制終了します。")));
 			Terminate();
 		} else {
 			Stop();
@@ -368,13 +380,13 @@ bool BonDriverSourceFilter::CloseTuner()
 
 	if (m_BonDriver.IsIBonDriverCreated()) {
 		// チューナを閉じる
-		Log(Logger::LogType::Information, LIBISDB_STR("チューナを閉じています..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Closing the tuner..."), LIBISDB_STR("チューナを閉じています...")));
 		m_BonDriver.CloseTuner();
 
 		// ドライバインスタンス開放
-		Log(Logger::LogType::Information, LIBISDB_STR("BonDriver インターフェースを解放しています..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Releasing the BonDriver interface..."), LIBISDB_STR("BonDriver インターフェースを解放しています...")));
 		m_BonDriver.ReleaseIBonDriver();
-		Log(Logger::LogType::Information, LIBISDB_STR("BonDriver インターフェースを解放しました。"));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("The BonDriver interface has been released."), LIBISDB_STR("BonDriver インターフェースを解放しました。")));
 	}
 
 	ResetStatus();
@@ -404,7 +416,7 @@ bool BonDriverSourceFilter::SetChannel(uint8_t Channel)
 	}
 
 	if (HasPendingRequest()) {
-		SetError(ErrorCode::Pending, LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。"));
+		SetError(ErrorCode::Pending, UiText(LIBISDB_STR("Cannot make a new request: the previous one has not completed."), LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。")));
 		return false;
 	}
 
@@ -436,8 +448,8 @@ bool BonDriverSourceFilter::SetChannel(uint8_t Channel)
 	if (!m_RequestResult) {
 		SetError(
 			ErrorCode::SetChannelFailed,
-			LIBISDB_STR("チャンネルの変更が BonDriver に受け付けられません。"),
-			LIBISDB_STR("IBonDriver::SetChannel() の呼び出しでエラーが返されました。"));
+			UiText(LIBISDB_STR("The BonDriver did not accept the channel change."), LIBISDB_STR("チャンネルの変更が BonDriver に受け付けられません。")),
+			UiText(LIBISDB_STR("IBonDriver::SetChannel() returned an error."), LIBISDB_STR("IBonDriver::SetChannel() の呼び出しでエラーが返されました。")));
 		return false;
 	}
 
@@ -460,7 +472,7 @@ bool BonDriverSourceFilter::SetChannel(uint32_t Space, uint32_t Channel)
 	}
 
 	if (HasPendingRequest()) {
-		SetError(ErrorCode::Pending, LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。"));
+		SetError(ErrorCode::Pending, UiText(LIBISDB_STR("Cannot make a new request: the previous one has not completed."), LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。")));
 		return false;
 	}
 
@@ -493,8 +505,8 @@ bool BonDriverSourceFilter::SetChannel(uint32_t Space, uint32_t Channel)
 	if (!m_RequestResult) {
 		SetError(
 			ErrorCode::SetChannelFailed,
-			LIBISDB_STR("チャンネルの変更が BonDriver に受け付けられません。"),
-			LIBISDB_STR("IBonDriver2::SetChannel() の呼び出しでエラーが返されました。"));
+			UiText(LIBISDB_STR("The BonDriver did not accept the channel change."), LIBISDB_STR("チャンネルの変更が BonDriver に受け付けられません。")),
+			UiText(LIBISDB_STR("IBonDriver2::SetChannel() returned an error."), LIBISDB_STR("IBonDriver2::SetChannel() の呼び出しでエラーが返されました。")));
 		return false;
 	}
 
@@ -598,7 +610,7 @@ bool BonDriverSourceFilter::PurgeStream()
 	}
 
 	if (HasPendingRequest()) {
-		SetError(ErrorCode::Pending, LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。"));
+		SetError(ErrorCode::Pending, UiText(LIBISDB_STR("Cannot make a new request: the previous one has not completed."), LIBISDB_STR("前回の要求が完了しないため新しい要求を行えません。")));
 		return false;
 	}
 
@@ -697,7 +709,7 @@ void BonDriverSourceFilter::ThreadMain()
 	try {
 		StreamingMain();
 	} catch (...) {
-		Log(Logger::LogType::Error, LIBISDB_STR("ストリーム処理で例外が発生しました。"));
+		Log(Logger::LogType::Error, UiText(LIBISDB_STR("An exception occurred while processing the stream."), LIBISDB_STR("ストリーム処理で例外が発生しました。")));
 	}
 
 	::CoUninitialize();
@@ -880,15 +892,15 @@ void BonDriverSourceFilter::SetRequestTimeoutError()
 		switch (Request.Type) {
 		case StreamingRequest::RequestType::SetChannel:
 		case StreamingRequest::RequestType::SetChannel2:
-			pText = LIBISDB_STR("BonDriver にチャンネル変更を要求しましたが応答がありません。");
+			pText = UiText(LIBISDB_STR("The BonDriver was asked to change channel but did not respond."), LIBISDB_STR("BonDriver にチャンネル変更を要求しましたが応答がありません。"));
 			break;
 
 		case StreamingRequest::RequestType::PurgeStream:
-			pText = LIBISDB_STR("BonDriver に残りデータの破棄を要求しましたが応答がありません。");
+			pText = UiText(LIBISDB_STR("The BonDriver was asked to discard the remaining data but did not respond."), LIBISDB_STR("BonDriver に残りデータの破棄を要求しましたが応答がありません。"));
 			break;
 
 		case StreamingRequest::RequestType::Reset:
-			pText = LIBISDB_STR("リセット処理が完了しません。");
+			pText = UiText(LIBISDB_STR("The reset did not complete."), LIBISDB_STR("リセット処理が完了しません。"));
 			break;
 
 		default:
@@ -898,7 +910,7 @@ void BonDriverSourceFilter::SetRequestTimeoutError()
 
 		SetError(std::errc::timed_out, pText);
 	} else {
-		SetError(std::errc::timed_out, LIBISDB_STR("ストリーム受信スレッドが応答しません。"));
+		SetError(std::errc::timed_out, UiText(LIBISDB_STR("The stream receiving thread is not responding."), LIBISDB_STR("ストリーム受信スレッドが応答しません。")));
 	}
 }
 

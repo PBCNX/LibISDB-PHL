@@ -16,6 +16,7 @@
   along with this program; if not, write to the Free Software
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
+// AAC-LATM/LOAS path adapted from TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   AudioDecoderFilter.hpp
@@ -131,6 +132,13 @@ namespace LibISDB::DirectShow
 		using AudioInfo = AudioDecoder::AudioInfo;
 
 		bool SetDecoderType(DecoderType Type);
+		// Read under m_cPropLock by the streaming thread when a decoder is created.
+		// An open decoder keeps its transport, so SetAudioDecoderType() must call SetDecoderType() after this.
+		void SetLATMMode(bool LATM) noexcept
+		{
+			CAutoLock AutoLock(&m_cPropLock);
+			m_LATMMode = LATM;
+		}
 		DecoderType GetDecoderType() const noexcept { return m_DecoderType; }
 		uint8_t GetCurrentChannelCount() const;
 		uint8_t GetOutputChannelCount() const;
@@ -195,8 +203,10 @@ namespace LibISDB::DirectShow
 		void GainControl(int16_t *pBuffer, size_t Samples, float Gain);
 		void SelectDualMonoStereoMode();
 		AudioDecoder * CreateDecoder(DecoderType Type);
+		bool CreateAndOpenDecoder(DecoderType Type);
 
 		DecoderType m_DecoderType;
+		bool m_LATMMode = false;
 		std::unique_ptr<AudioDecoder> m_Decoder;
 		mutable CCritSec m_cPropLock;
 		CMediaType m_MediaType;

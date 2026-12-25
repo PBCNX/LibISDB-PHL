@@ -49,6 +49,10 @@ namespace LibISDB
 	bool GetLanguageText_ja(
 		uint32_t LanguageCode, CharType *pText, size_t MaxText,
 		LanguageTextType Type = LanguageTextType::Long);
+	// In the host's UI language (SetUILanguage(); the ini beside the host is the fallback).
+	bool GetLanguageText(
+		uint32_t LanguageCode, CharType *pText, size_t MaxText,
+		LanguageTextType Type = LanguageTextType::Long);
 	bool LanguageCodeToText(
 		uint32_t LanguageCode, CharType *pText, size_t MaxText, bool UpperCase = true);
 

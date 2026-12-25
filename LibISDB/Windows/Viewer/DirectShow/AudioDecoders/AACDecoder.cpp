@@ -16,6 +16,7 @@
   along with this program; if not, write to the Free Software
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
+// AAC-LATM/LOAS path adapted from TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   AACDecoder.cpp
@@ -84,11 +85,29 @@ bool AACDecoder::Decode(const uint8_t *pData, size_t *pDataSize, ReturnArg<Decod
 	if (!IsOpened())
 		return false;
 
+	// Stream decoders (LATM/LOAS) bypass the ADTS parser.
+	if (UseStreamDecode())
+		return DecodeStream(pData, pDataSize, Info);
+
+	if (pData == nullptr) {
+		if (pDataSize != nullptr)
+			*pDataSize = 0;
+		return false;
+	}
+
 	m_pADTSFrame = nullptr;
 
+	const size_t InputSize = pDataSize != nullptr ? *pDataSize : 0;
+
 	ADTSFrame *pFrame;
-	if (!m_ADTSParser.StoreES(pData, pDataSize, &pFrame))
+	if (!m_ADTSParser.StoreES(pData, pDataSize, &pFrame)) {
+		if (pData != nullptr && InputSize > 0 && OnADTSParseFailure(pData, InputSize)) {
+			if (pDataSize != nullptr)
+				*pDataSize = InputSize;
+			return DecodeStream(pData, pDataSize, Info);
+		}
 		return false;
+	}
 
 	if (!DecodeFrame(pFrame, Info)) {
 		m_DecodeError = true;

@@ -155,6 +155,9 @@ namespace LibISDB
 		uint16_t GetAudioPID() const;
 
 		bool SetViewSize(int Width, int Height);
+		// Restricts the video to a client rectangle of the render window (nullptr clears it).
+		// Stored here because the renderer and its window are recreated on a video codec change, while the filter survives.
+		bool SetVideoArea(const RECT *pRect);
 		bool GetVideoSize(ReturnArg<int> Width, ReturnArg<int> Height) const;
 		bool GetOriginalVideoSize(ReturnArg<int> Width, ReturnArg<int> Height) const;
 		bool GetCroppedVideoSize(ReturnArg<int> Width, ReturnArg<int> Height) const;
@@ -287,6 +290,8 @@ namespace LibISDB
 		uint16_t m_MapAudioPID;
 
 		SIZE m_VideoWindowSize;
+		RECT m_VideoArea = {};
+		bool m_HasVideoArea = false;
 		DirectShow::VideoParser::VideoInfo m_VideoInfo;
 
 		mutable MutexLock m_ResizeLock;

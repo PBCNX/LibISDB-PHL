@@ -40,6 +40,7 @@
 #include "../../../../Utilities/StringFormat.hpp"
 #include "../../../../Utilities/StringUtilities.hpp"
 #include "../../../../Base/DebugDef.hpp"
+#include "../../../../LibISDBLocalize.hpp"
 
 
 namespace LibISDB::DirectShow
@@ -58,7 +59,7 @@ bool VideoRenderer_Default::InitializeBasicVideo(
 
 	hr = pGraphBuilder->QueryInterface(IID_PPV_ARGS(m_VideoWindow.GetPP()));
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("IVideoWindow を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IVideoWindow."), LIBISDB_STR("IVideoWindow を取得できません。")));
 		return false;
 	}
 
@@ -78,7 +79,7 @@ bool VideoRenderer_Default::InitializeBasicVideo(
 	hr = pGraphBuilder->QueryInterface(IID_PPV_ARGS(m_BasicVideo.GetPP()));
 	if (FAILED(hr)) {
 		m_VideoWindow.Release();
-		SetHRESULTError(hr, LIBISDB_STR("IBasicVideo を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IBasicVideo."), LIBISDB_STR("IBasicVideo を取得できません。")));
 		return false;
 	}
 
@@ -148,7 +149,7 @@ bool VideoRenderer_Default::Initialize(
 
 	const HRESULT hr = pGraphBuilder->Render(pInputPin);
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("映像レンダラを構築できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot build the video renderer."), LIBISDB_STR("映像レンダラを構築できません。")));
 		return false;
 	}
 
@@ -280,21 +281,21 @@ bool VideoRenderer_Basic::Initialize(
 	hr = ::CoCreateInstance(
 		m_clsidRenderer, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(m_Renderer.GetPP()));
 	if (FAILED(hr)) {
-		StringFormat(
-			Message,
-			LIBISDB_STR("{} のインスタンスを作成できません。"),
-			m_RendererName);
-		SetError(HRESULTErrorCode(hr), Message, LIBISDB_STR("指定したレンダラがインストールされているか確認してください。"));
+		if (IsUiEnglish())
+			StringFormat(Message, LIBISDB_STR("Cannot create an instance of {}."), m_RendererName);
+		else
+			StringFormat(Message, LIBISDB_STR("{} のインスタンスを作成できません。"), m_RendererName);
+		SetError(HRESULTErrorCode(hr), Message, UiText(LIBISDB_STR("Check that the specified renderer is installed."), LIBISDB_STR("指定したレンダラがインストールされているか確認してください。")));
 		return false;
 	}
 
 	hr = pGraphBuilder->AddFilter(m_Renderer.Get(), m_RendererName.c_str());
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		StringFormat(
-			Message,
-			LIBISDB_STR("{} をフィルタグラフに追加できません。"),
-			m_RendererName);
+		if (IsUiEnglish())
+			StringFormat(Message, LIBISDB_STR("Cannot add {} to the filter graph."), m_RendererName);
+		else
+			StringFormat(Message, LIBISDB_STR("{} をフィルタグラフに追加できません。"), m_RendererName);
 		SetHRESULTError(hr, Message);
 		return false;
 	}
@@ -308,14 +309,14 @@ bool VideoRenderer_Basic::Initialize(
 	hr = pGraphBuilder->QueryInterface(IID_PPV_ARGS(&pFilterGraph2));
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("IFilterGraph2を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IFilterGraph2."), LIBISDB_STR("IFilterGraph2を取得できません。")));
 		return false;
 	}
 	hr = pFilterGraph2->RenderEx(pInputPin, AM_RENDEREX_RENDERTOEXISTINGRENDERERS, nullptr);
 	pFilterGraph2->Release();
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("映像レンダラを構築できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot build the video renderer."), LIBISDB_STR("映像レンダラを構築できません。")));
 		return false;
 	}
 

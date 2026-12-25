@@ -16,6 +16,7 @@
   along with this program; if not, write to the Free Software
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
+// AAC-LATM/LOAS path adapted from TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   ViewerFilter.cpp
@@ -26,6 +27,7 @@
 
 #include "../../LibISDBPrivate.hpp"
 #include "../../LibISDBWindows.hpp"
+#include "../../LibISDBLocalize.hpp"
 #include "ViewerFilter.hpp"
 #include "DirectShow/SourceFilter/TSSourceFilter.hpp"
 #include "DirectShow/VideoParsers/MPEG2ParserFilter.hpp"
@@ -363,18 +365,18 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 	case STREAM_TYPE_H265:
 		break;
 	default:
-		SetError(HRESULTErrorCode(E_FAIL), LIBISDB_STR("対応していない映像形式です。"));
+		SetError(HRESULTErrorCode(E_FAIL), UiText(LIBISDB_STR("Unsupported video format."), LIBISDB_STR("対応していない映像形式です。")));
 		return false;
 	}
 
 	TryBlockLock Lock(m_FilterLock);
 	if (!Lock.TryLock(LOCK_TIMEOUT)) {
-		SetError(HRESULTErrorCode(E_FAIL), LIBISDB_STR("タイムアウトエラーです。"));
+		SetError(HRESULTErrorCode(E_FAIL), UiText(LIBISDB_STR("The operation timed out."), LIBISDB_STR("タイムアウトエラーです。")));
 		return false;
 	}
 
 	if (m_IsOpen) {
-		SetError(HRESULTErrorCode(E_UNEXPECTED), LIBISDB_STR("既にフィルタグラフが構築されています。"));
+		SetError(HRESULTErrorCode(E_UNEXPECTED), UiText(LIBISDB_STR("The filter graph is already built."), LIBISDB_STR("既にフィルタグラフが構築されています。")));
 		return false;
 	}
 
@@ -390,28 +392,28 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 		// フィルタグラフマネージャを作成する
 		hr = CreateGraphBuilder();
 		if (FAILED(hr)) {
-			throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("フィルタグラフマネージャを作成できません。"));
+			throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot create the filter graph manager."), LIBISDB_STR("フィルタグラフマネージャを作成できません。")));
 		}
 
 		m_EventListenerList.CallEventListener(&ViewerFilter::EventListener::OnFilterGraphInitialize, this, m_GraphBuilder.Get());
 
-		Log(Logger::LogType::Information, LIBISDB_STR("ソースフィルタの接続中..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Connecting the source filter..."), LIBISDB_STR("ソースフィルタの接続中...")));
 
 		// TSSourceFilter
 		{
 			// インスタンス作成
 			m_SourceFilter.Attach(static_cast<DirectShow::TSSourceFilter *>(DirectShow::TSSourceFilter::CreateInstance(nullptr, &hr)));
 			if (!m_SourceFilter || FAILED(hr))
-				throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("ソースフィルタを作成できません。"));
+				throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot create the source filter."), LIBISDB_STR("ソースフィルタを作成できません。")));
 			m_SourceFilter->SetOutputWhenPaused(Settings.VideoRenderer == DirectShow::VideoRenderer::RendererType::Default);
 			// フィルタグラフに追加
 			hr = m_GraphBuilder->AddFilter(m_SourceFilter.Get(), L"TSSourceFilter");
 			if (FAILED(hr))
-				throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("ソースフィルタをフィルタグラフに追加できません。"));
+				throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot add the source filter to the filter graph."), LIBISDB_STR("ソースフィルタをフィルタグラフに追加できません。")));
 			// 出力ピンを取得
 			OutputPin.Attach(DirectShow::GetFilterPin(m_SourceFilter.Get(), PINDIR_OUTPUT));
 			if (!OutputPin)
-				throw ErrorDescription(HRESULTErrorCode(E_UNEXPECTED), LIBISDB_STR("ソースフィルタの出力ピンを取得できません。"));
+				throw ErrorDescription(HRESULTErrorCode(E_UNEXPECTED), UiText(LIBISDB_STR("Cannot get the source filter's output pin."), LIBISDB_STR("ソースフィルタの出力ピンを取得できません。")));
 			m_SourceFilter->EnableSync(m_EnablePTSSync, m_1SegMode);
 			if (m_BufferSize != 0)
 				m_SourceFilter->SetBufferSize(m_BufferSize);
@@ -419,7 +421,7 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 			m_SourceFilter->SetInputWait(m_PacketInputWait);
 		}
 
-		Log(Logger::LogType::Information, LIBISDB_STR("MPEG-2 Demultiplexerフィルタの接続中..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Connecting the MPEG-2 demultiplexer..."), LIBISDB_STR("MPEG-2 Demultiplexerフィルタの接続中...")));
 
 		// MPEG-2 Demultiplexer
 		{
@@ -429,12 +431,12 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 			if (FAILED(hr)) {
 				throw ErrorDescription(
 					HRESULTErrorCode(hr),
-					LIBISDB_STR("MPEG-2 Demultiplexerフィルタを作成できません。"),
-					LIBISDB_STR("MPEG-2 Demultiplexerフィルタがインストールされているか確認してください。"));
+					UiText(LIBISDB_STR("Cannot create the MPEG-2 Demultiplexer filter."), LIBISDB_STR("MPEG-2 Demultiplexerフィルタを作成できません。")),
+					UiText(LIBISDB_STR("Check that the MPEG-2 Demultiplexer filter is installed."), LIBISDB_STR("MPEG-2 Demultiplexerフィルタがインストールされているか確認してください。")));
 			}
 			hr = DirectShow::AppendFilterAndConnect(m_GraphBuilder.Get(), m_MPEG2DemuxerFilter.Get(), L"MPEG2Demultiplexer", &OutputPin);
 			if (FAILED(hr))
-				throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("MPEG-2 Demultiplexerをフィルタグラフに追加できません。"));
+				throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot add the MPEG-2 Demultiplexer to the filter graph."), LIBISDB_STR("MPEG-2 Demultiplexerをフィルタグラフに追加できません。")));
 
 			// IMpeg2Demultiplexerインタフェースのクエリー
 			IMpeg2Demultiplexer *pMpeg2Demuxer;
@@ -442,8 +444,8 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 			if (FAILED(hr)) {
 				throw ErrorDescription(
 					HRESULTErrorCode(hr),
-					LIBISDB_STR("MPEG-2 Demultiplexerインターフェースを取得できません。"),
-					LIBISDB_STR("互換性のないスプリッタの優先度がMPEG-2 Demultiplexerより高くなっている可能性があります。"));
+					UiText(LIBISDB_STR("Cannot get the MPEG-2 Demultiplexer interface."), LIBISDB_STR("MPEG-2 Demultiplexerインターフェースを取得できません。")),
+					UiText(LIBISDB_STR("An incompatible splitter may have a higher priority than the MPEG-2 Demultiplexer."), LIBISDB_STR("互換性のないスプリッタの優先度がMPEG-2 Demultiplexerより高くなっている可能性があります。")));
 			}
 
 			if (!NoVideo) {
@@ -458,7 +460,7 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 				hr = pMpeg2Demuxer->CreateOutputPin(&MediaTypeVideo, szName, OutputVideoPin.GetPP());
 				if (FAILED(hr)) {
 					pMpeg2Demuxer->Release();
-					throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("MPEG-2 Demultiplexerの映像出力ピンを作成できません。"));
+					throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot create the MPEG-2 Demultiplexer's video output pin."), LIBISDB_STR("MPEG-2 Demultiplexerの映像出力ピンを作成できません。")));
 				}
 			}
 
@@ -476,92 +478,92 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 			hr = pMpeg2Demuxer->CreateOutputPin(&MediaTypeAudio, szName, OutputAudioPin.GetPP());
 			pMpeg2Demuxer->Release();
 			if (FAILED(hr))
-				throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("MPEG-2 Demultiplexerの音声出力ピンを作成できません。"));
+				throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot create the MPEG-2 Demultiplexer's audio output pin."), LIBISDB_STR("MPEG-2 Demultiplexerの音声出力ピンを作成できません。")));
 			if (OutputVideoPin) {
 				// 映像出力ピンのIMPEG2PIDMapインタフェースのクエリー
 				hr = OutputVideoPin.QueryInterface(&m_MPEG2DemuxerVideoMap);
 				if (FAILED(hr))
-					throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("映像出力ピンのIMPEG2PIDMapを取得できません。"));
+					throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot get IMPEG2PIDMap from the video output pin."), LIBISDB_STR("映像出力ピンのIMPEG2PIDMapを取得できません。")));
 			}
 			// 音声出力ピンのIMPEG2PIDMapインタフェースのクエリ
 			hr = OutputAudioPin.QueryInterface(&m_MPEG2DemuxerAudioMap);
 			if (FAILED(hr))
-				throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("音声出力ピンのIMPEG2PIDMapを取得できません。"));
+				throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot get IMPEG2PIDMap from the audio output pin."), LIBISDB_STR("音声出力ピンのIMPEG2PIDMapを取得できません。")));
 		}
 
 		// 映像パーサフィルタの接続
 		switch (Settings.VideoStreamType) {
 		case STREAM_TYPE_MPEG2_VIDEO:
 			{
-				Log(Logger::LogType::Information, LIBISDB_STR("MPEG-2パーサフィルタの接続中..."));
+				Log(Logger::LogType::Information, UiText(LIBISDB_STR("Connecting the MPEG-2 parser filter..."), LIBISDB_STR("MPEG-2パーサフィルタの接続中...")));
 
 				// インスタンス作成
 				DirectShow::MPEG2ParserFilter *pMPEG2Parser =
 					static_cast<DirectShow::MPEG2ParserFilter *>(DirectShow::MPEG2ParserFilter::CreateInstance(nullptr, &hr));
 				if (!pMPEG2Parser || FAILED(hr))
-					throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("MPEG-2パーサフィルタを作成できません。"));
+					throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot create the MPEG-2 parser filter."), LIBISDB_STR("MPEG-2パーサフィルタを作成できません。")));
 				m_VideoParserFilter.Attach(pMPEG2Parser);
 				m_pVideoParser = pMPEG2Parser;
 				// フィルタの追加と接続
 				hr = DirectShow::AppendFilterAndConnect(
 					m_GraphBuilder.Get(), pMPEG2Parser, L"MPEG2ParserFilter", &OutputVideoPin);
 				if (FAILED(hr))
-					throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("MPEG-2パーサフィルタをフィルタグラフに追加できません。"));
+					throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot add the MPEG-2 parser filter to the filter graph."), LIBISDB_STR("MPEG-2パーサフィルタをフィルタグラフに追加できません。")));
 			}
 			break;
 
 		case STREAM_TYPE_H264:
 			{
-				Log(Logger::LogType::Information, LIBISDB_STR("H.264パーサフィルタの接続中..."));
+				Log(Logger::LogType::Information, UiText(LIBISDB_STR("Connecting the H.264 parser filter..."), LIBISDB_STR("H.264パーサフィルタの接続中...")));
 
 				// インスタンス作成
 				DirectShow::H264ParserFilter *pH264Parser =
 					static_cast<DirectShow::H264ParserFilter *>(DirectShow::H264ParserFilter::CreateInstance(nullptr, &hr));
 				if (!pH264Parser || FAILED(hr))
-					throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("H.264パーサフィルタを作成できません。"));
+					throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot create the H.264 parser filter."), LIBISDB_STR("H.264パーサフィルタを作成できません。")));
 				m_VideoParserFilter.Attach(pH264Parser);
 				m_pVideoParser = pH264Parser;
 				// フィルタの追加と接続
 				hr = DirectShow::AppendFilterAndConnect(
 					m_GraphBuilder.Get(), pH264Parser, L"H264ParserFilter", &OutputVideoPin);
 				if (FAILED(hr))
-					throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("H.264パーサフィルタをフィルタグラフに追加できません。"));
+					throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot add the H.264 parser filter to the filter graph."), LIBISDB_STR("H.264パーサフィルタをフィルタグラフに追加できません。")));
 			}
 			break;
 
 		case STREAM_TYPE_H265:
 			{
-				Log(Logger::LogType::Information, LIBISDB_STR("H.265パーサフィルタの接続中..."));
+				Log(Logger::LogType::Information, UiText(LIBISDB_STR("Connecting the H.265 parser filter..."), LIBISDB_STR("H.265パーサフィルタの接続中...")));
 
 				// インスタンス作成
 				DirectShow::H265ParserFilter *pH265Parser =
 					static_cast<DirectShow::H265ParserFilter *>(DirectShow::H265ParserFilter::CreateInstance(nullptr, &hr));
 				if (!pH265Parser || FAILED(hr))
-					throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("H.265パーサフィルタを作成できません。"));
+					throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot create the H.265 parser filter."), LIBISDB_STR("H.265パーサフィルタを作成できません。")));
 				m_VideoParserFilter.Attach(pH265Parser);
 				m_pVideoParser = pH265Parser;
 				// フィルタの追加と接続
 				hr = DirectShow::AppendFilterAndConnect(
 					m_GraphBuilder.Get(), pH265Parser, L"H265ParserFilter", &OutputVideoPin);
 				if (FAILED(hr))
-					throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("H.265パーサフィルタをフィルタグラフに追加できません。"));
+					throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot add the H.265 parser filter to the filter graph."), LIBISDB_STR("H.265パーサフィルタをフィルタグラフに追加できません。")));
 			}
 			break;
 		}
 
-		Log(Logger::LogType::Information, LIBISDB_STR("音声デコーダの接続中..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Connecting the audio decoder..."), LIBISDB_STR("音声デコーダの接続中...")));
 
 		// AudioDecoderFilter
 		{
 			// AudioDecoderFilterインスタンス作成
 			m_AudioDecoder.Attach(static_cast<DirectShow::AudioDecoderFilter *>(DirectShow::AudioDecoderFilter::CreateInstance(nullptr, &hr)));
 			if (!m_AudioDecoder || FAILED(hr))
-				throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("音声デコーダフィルタを作成できません。"));
+				throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot create the audio decoder filter."), LIBISDB_STR("音声デコーダフィルタを作成できません。")));
 			// フィルタの追加と接続
 			hr = DirectShow::AppendFilterAndConnect(
 				m_GraphBuilder.Get(), m_AudioDecoder.Get(), L"AudioDecoderFilter", &OutputAudioPin);
 			if (FAILED(hr))
-				throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("音声デコーダフィルタをフィルタグラフに追加できません。"));
+				throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot add the audio decoder filter to the filter graph."), LIBISDB_STR("音声デコーダフィルタをフィルタグラフに追加できません。")));
 
 			SetAudioDecoderType(m_AudioStreamType);
 
@@ -573,7 +575,7 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 
 		// 音声フィルタの接続
 		if (!Settings.AudioFilterList.empty()) {
-			Log(Logger::LogType::Information, LIBISDB_STR("音声フィルタの接続中..."));
+			Log(Logger::LogType::Information, UiText(LIBISDB_STR("Connecting the audio filter..."), LIBISDB_STR("音声フィルタの接続中...")));
 
 			// 検索
 			DirectShow::FilterFinder FilterFinder;
@@ -598,8 +600,8 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 							} else {
 								throw ErrorDescription(
 									HRESULTErrorCode(hr),
-									LIBISDB_STR("音声フィルタをフィルタグラフに追加できません。"),
-									LIBISDB_STR("指定された音声フィルタが音声デバイスに対応していない可能性があります。"));
+									UiText(LIBISDB_STR("Cannot add the audio filter to the filter graph."), LIBISDB_STR("音声フィルタをフィルタグラフに追加できません。")),
+									UiText(LIBISDB_STR("The specified audio filter may not support the audio device."), LIBISDB_STR("指定された音声フィルタが音声デバイスに対応していない可能性があります。")));
 							}
 							break;
 						}
@@ -608,15 +610,15 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 					if (!Connected) {
 						throw ErrorDescription(
 							HRESULTErrorCode(E_NOINTERFACE),
-							LIBISDB_STR("音声フィルタをフィルタグラフに追加できません。"),
-							LIBISDB_STR("指定された音声フィルタが見付かりません。"));
+							UiText(LIBISDB_STR("Cannot add the audio filter to the filter graph."), LIBISDB_STR("音声フィルタをフィルタグラフに追加できません。")),
+							UiText(LIBISDB_STR("The specified audio filter was not found."), LIBISDB_STR("指定された音声フィルタが見付かりません。")));
 					}
 				}
 			} else {
 				throw ErrorDescription(
 					HRESULTErrorCode(E_NOINTERFACE),
-					LIBISDB_STR("音声フィルタをフィルタグラフに追加できません。"),
-					LIBISDB_STR("利用可能な音声フィルタがありません。"));
+					UiText(LIBISDB_STR("Cannot add the audio filter to the filter graph."), LIBISDB_STR("音声フィルタをフィルタグラフに追加できません。")),
+					UiText(LIBISDB_STR("No audio filter is available."), LIBISDB_STR("利用可能な音声フィルタがありません。")));
 			}
 		}
 
@@ -653,14 +655,14 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 		}
 
 		if (!NoVideo) {
-			Log(Logger::LogType::Information, LIBISDB_STR("映像レンダラの構築中..."));
+			Log(Logger::LogType::Information, UiText(LIBISDB_STR("Building the video renderer..."), LIBISDB_STR("映像レンダラの構築中...")));
 
 			m_VideoRenderer.reset(DirectShow::VideoRenderer::CreateRenderer(Settings.VideoRenderer));
 			if (!m_VideoRenderer) {
 				throw ErrorDescription(
 					HRESULTErrorCode(E_FAIL),
-					LIBISDB_STR("映像レンダラを作成できません。"),
-					LIBISDB_STR("設定で有効なレンダラが選択されているか確認してください。"));
+					UiText(LIBISDB_STR("Cannot create the video renderer."), LIBISDB_STR("映像レンダラを作成できません。")),
+					UiText(LIBISDB_STR("Check that a valid renderer is selected in the settings."), LIBISDB_STR("設定で有効なレンダラが選択されているか確認してください。")));
 			}
 			m_VideoRenderer->SetClipToDevice(m_ClipToDevice);
 			if (!m_VideoRenderer->Initialize(
@@ -668,9 +670,10 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 				throw ErrorDescription(m_VideoRenderer->GetLastErrorDescription());
 			}
 			m_VideoRendererType = Settings.VideoRenderer;
+			AdjustVideoPosition();
 		}
 
-		Log(Logger::LogType::Information, LIBISDB_STR("音声レンダラの構築中..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Building the audio renderer..."), LIBISDB_STR("音声レンダラの構築中...")));
 
 		// 音声レンダラ構築
 		{
@@ -736,8 +739,8 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 					if (FAILED(hr)) {
 						throw ErrorDescription(
 							HRESULTErrorCode(hr),
-							LIBISDB_STR("音声レンダラを接続できません。"),
-							LIBISDB_STR("設定で有効な音声デバイスが選択されているか確認してください。"));
+							UiText(LIBISDB_STR("Cannot connect the audio renderer."), LIBISDB_STR("音声レンダラを接続できません。")),
+							UiText(LIBISDB_STR("Check that a valid audio device is selected in the settings."), LIBISDB_STR("設定で有効な音声デバイスが選択されているか確認してください。")));
 					}
 				}
 			} else {
@@ -750,7 +753,7 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 					hr = DirectShow::AppendFilterAndConnect(
 						m_GraphBuilder.Get(), m_AudioRenderer.Get(), L"Null Audio Renderer", &OutputAudioPin);
 					if (FAILED(hr)) {
-						throw ErrorDescription(HRESULTErrorCode(hr), LIBISDB_STR("Null音声レンダラを接続できません。"));
+						throw ErrorDescription(HRESULTErrorCode(hr), UiText(LIBISDB_STR("Cannot connect the null audio renderer."), LIBISDB_STR("Null音声レンダラを接続できません。")));
 					}
 					m_AudioRendererName = LIBISDB_STR("Null Renderer");
 					LIBISDB_TRACE(LIBISDB_STR("Nullレンダラを接続\n"));
@@ -828,14 +831,14 @@ void ViewerFilter::CloseViewer()
 	Lock.TryLock(LOCK_TIMEOUT);
 
 	if (m_GraphBuilder) {
-		Log(Logger::LogType::Information, LIBISDB_STR("フィルタグラフを停止しています..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Stopping the filter graph..."), LIBISDB_STR("フィルタグラフを停止しています...")));
 		m_GraphBuilder->Abort();
 		Stop();
 
 		m_EventListenerList.CallEventListener(&ViewerFilter::EventListener::OnFilterGraphFinalize, this, m_GraphBuilder.Get());
 	}
 
-	Log(Logger::LogType::Information, LIBISDB_STR("COMインスタンスを解放しています..."));
+	Log(Logger::LogType::Information, UiText(LIBISDB_STR("Releasing the COM instances..."), LIBISDB_STR("COMインスタンスを解放しています...")));
 
 	// COMインスタンスを開放する
 
@@ -860,7 +863,7 @@ void ViewerFilter::CloseViewer()
 	m_MapAudioPID = PID_INVALID;
 
 	if (m_GraphBuilder) {
-		Log(Logger::LogType::Information, LIBISDB_STR("フィルタグラフを解放しています..."));
+		Log(Logger::LogType::Information, UiText(LIBISDB_STR("Releasing the filter graph..."), LIBISDB_STR("フィルタグラフを解放しています...")));
 		m_EventListenerList.CallEventListener(&ViewerFilter::EventListener::OnFilterGraphFinalized, this, m_GraphBuilder.Get());
 		DestroyGraphBuilder();
 	}
@@ -1036,12 +1039,23 @@ uint16_t ViewerFilter::GetAudioPID() const
 
 bool ViewerFilter::AdjustVideoPosition()
 {
-	// 映像の位置を調整する
 	if (m_VideoRenderer
 			&& (m_VideoWindowSize.cx > 0) && (m_VideoWindowSize.cy > 0)
 			&& (m_VideoInfo.OriginalWidth > 0) && (m_VideoInfo.OriginalHeight > 0)) {
-		const long WindowWidth = m_VideoWindowSize.cx;
-		const long WindowHeight = m_VideoWindowSize.cy;
+		long WindowWidth = m_VideoWindowSize.cx;
+		long WindowHeight = m_VideoWindowSize.cy;
+		RECT rcWindow = {0, 0, WindowWidth, WindowHeight};
+		if (m_HasVideoArea) {
+			rcWindow = m_VideoArea;
+			WindowWidth = rcWindow.right - rcWindow.left;
+			WindowHeight = rcWindow.bottom - rcWindow.top;
+			if ((WindowWidth <= 0) || (WindowHeight <= 0)) {
+				rcWindow.left = 0;
+				rcWindow.top = 0;
+				rcWindow.right = WindowWidth = m_VideoWindowSize.cx;
+				rcWindow.bottom = WindowHeight = m_VideoWindowSize.cy;
+			}
+		}
 		long DestWidth, DestHeight;
 
 		if (m_ViewStretchMode == ViewStretchMode::Fit) {
@@ -1091,7 +1105,7 @@ bool ViewerFilter::AdjustVideoPosition()
 			}
 		}
 
-		RECT rcSrc,rcDst,rcWindow;
+		RECT rcSrc,rcDst;
 		CalcSourceRect(&rcSrc);
 #if 0
 		// 座標値がマイナスになるとマルチディスプレイでおかしくなる?
@@ -1135,10 +1149,6 @@ bool ViewerFilter::AdjustVideoPosition()
 		}
 #endif
 
-		rcWindow.left = 0;
-		rcWindow.top = 0;
-		rcWindow.right = WindowWidth;
-		rcWindow.bottom = WindowHeight;
 
 #if 0
 		LIBISDB_TRACE(
@@ -1168,6 +1178,27 @@ bool ViewerFilter::SetViewSize(int Width, int Height)
 	}
 
 	return false;
+}
+
+
+bool ViewerFilter::SetVideoArea(const RECT *pRect)
+{
+	BlockLock Lock(m_ResizeLock);
+
+	if (pRect != nullptr) {
+		if (pRect->right <= pRect->left || pRect->bottom <= pRect->top) {
+			m_HasVideoArea = false;
+			m_VideoArea = {};
+		} else {
+			m_VideoArea = *pRect;
+			m_HasVideoArea = true;
+		}
+	} else {
+		m_HasVideoArea = false;
+		m_VideoArea = {};
+	}
+
+	return AdjustVideoPosition();
 }
 
 
@@ -1986,7 +2017,10 @@ bool ViewerFilter::SetPacketInputWait(DWORD Wait)
 void ViewerFilter::ConnectVideoDecoder(
 	LPCTSTR pszCodecName, const GUID &MediaSubType, LPCTSTR pszDecoderName, COMPointer<IPin> *pOutputPin)
 {
-	Log(Logger::LogType::Information, LIBISDB_STR("{} デコーダの接続中..."), pszCodecName);
+	if (IsUiEnglish())
+		Log(Logger::LogType::Information, LIBISDB_STR("Connecting the {} decoder..."), pszCodecName);
+	else
+		Log(Logger::LogType::Information, LIBISDB_STR("{} デコーダの接続中..."), pszCodecName);
 
 	const bool Default = StringIsEmpty(pszDecoderName);
 	bool ConnectSuccess = false;
@@ -2019,14 +2053,13 @@ void ViewerFilter::ConnectVideoDecoder(
 
 		// 検索
 		if (!FilterFinder.FindFilters(&MEDIATYPE_Video, &MediaSubType)) {
-			StringFormat(
-				szText1,
-				LIBISDB_STR("{} デコーダが見付かりません。"),
-				pszCodecName);
-			StringFormat(
-				szText2,
-				LIBISDB_STR("{} デコーダがインストールされているか確認してください。"),
-				pszCodecName);
+			if (IsUiEnglish()) {
+				StringFormat(szText1, LIBISDB_STR("The {} decoder was not found."), pszCodecName);
+				StringFormat(szText2, LIBISDB_STR("Check that the {} decoder is installed."), pszCodecName);
+			} else {
+				StringFormat(szText1, LIBISDB_STR("{} デコーダが見付かりません。"), pszCodecName);
+				StringFormat(szText2, LIBISDB_STR("{} デコーダがインストールされているか確認してください。"), pszCodecName);
+			}
 			throw ErrorDescription(HRESULTErrorCode(E_FAIL), szText1, szText2);
 		}
 
@@ -2059,13 +2092,13 @@ void ViewerFilter::ConnectVideoDecoder(
 	if (ConnectSuccess) {
 		m_VideoDecoderName = FilterName;
 	} else {
-		StringFormat(
-			szText1,
-			LIBISDB_STR("{} デコーダフィルタをフィルタグラフに追加できません。"),
-			pszCodecName);
+		if (IsUiEnglish())
+			StringFormat(szText1, LIBISDB_STR("Cannot add the {} decoder filter to the filter graph."), pszCodecName);
+		else
+			StringFormat(szText1, LIBISDB_STR("{} デコーダフィルタをフィルタグラフに追加できません。"), pszCodecName);
 		throw ErrorDescription(
 			HRESULTErrorCode(hr), szText1,
-			LIBISDB_STR("設定で有効なデコーダが選択されているか確認してください。\nまた、レンダラを変えてみてください。"));
+			UiText(LIBISDB_STR("Check that a valid decoder is selected in the settings.\nAlso try changing the renderer."), LIBISDB_STR("設定で有効なデコーダが選択されているか確認してください。\nまた、レンダラを変えてみてください。")));
 	}
 }
 
@@ -2130,22 +2163,40 @@ void ViewerFilter::ApplyAdjustVideoSampleOptions()
 
 void ViewerFilter::SetAudioDecoderType(BYTE StreamType)
 {
-	if (m_AudioDecoder) {
-		m_AudioDecoder->SetDecoderType(
-			StreamType == STREAM_TYPE_AAC ?
-				(
+	if (!m_AudioDecoder)
+		return;
+
+	// Stream type 0x11 is MPEG-4 Audio over LATM/LOAS, no ADTS framing. Use FDK even when the user chose ADTS-only FAAD2;
+	// the transport is set before the decoder opens.
+	const bool fLATM = StreamType == STREAM_TYPE_MPEG4_AUDIO;
+
+	DirectShow::AudioDecoderFilter::DecoderType Type;
+
+	if (StreamType == STREAM_TYPE_AAC) {
 #ifdef LIBISDB_HAS_FDK_AAC
-				m_AACDecoderType == AACDecoderType::FDK_AAC ?
-					DirectShow::AudioDecoderFilter::DecoderType::FDK_AAC :
+		Type = m_AACDecoderType == AACDecoderType::FDK_AAC
+			? DirectShow::AudioDecoderFilter::DecoderType::FDK_AAC
+			: DirectShow::AudioDecoderFilter::DecoderType::AAC;
+#else
+		Type = DirectShow::AudioDecoderFilter::DecoderType::AAC;
 #endif
-					DirectShow::AudioDecoderFilter::DecoderType::AAC) :
-			StreamType == STREAM_TYPE_MPEG1_AUDIO ||
-			StreamType == STREAM_TYPE_MPEG2_AUDIO ?
-				DirectShow::AudioDecoderFilter::DecoderType::MPEGAudio :
-			StreamType == STREAM_TYPE_AC3 ?
-				DirectShow::AudioDecoderFilter::DecoderType::AC3 :
-				DirectShow::AudioDecoderFilter::DecoderType::Invalid);
+	} else if (fLATM) {
+#ifdef LIBISDB_HAS_FDK_AAC
+		Type = DirectShow::AudioDecoderFilter::DecoderType::FDK_AAC;
+#else
+		Type = DirectShow::AudioDecoderFilter::DecoderType::AAC;
+#endif
+	} else if (StreamType == STREAM_TYPE_MPEG1_AUDIO
+			|| StreamType == STREAM_TYPE_MPEG2_AUDIO) {
+		Type = DirectShow::AudioDecoderFilter::DecoderType::MPEGAudio;
+	} else if (StreamType == STREAM_TYPE_AC3) {
+		Type = DirectShow::AudioDecoderFilter::DecoderType::AC3;
+	} else {
+		Type = DirectShow::AudioDecoderFilter::DecoderType::Invalid;
 	}
+
+	m_AudioDecoder->SetLATMMode(fLATM);
+	m_AudioDecoder->SetDecoderType(Type);
 }
 
 

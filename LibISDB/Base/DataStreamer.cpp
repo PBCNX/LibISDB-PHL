@@ -28,6 +28,7 @@
 #include "DataStreamer.hpp"
 #include "../Utilities/Clock.hpp"
 #include "DebugDef.hpp"
+#include "../LibISDBLocalize.hpp"
 
 
 namespace LibISDB
@@ -184,7 +185,7 @@ bool DataStreamer::FlushBuffer(const std::chrono::milliseconds &Timeout)
 
 	while (m_StreamReader.IsDataAvailable()) {
 		if ((Timeout.count() > 0) && (TickClock::DurationType(Clock.Get() - StartTime) >= Timeout)) {
-			Log(Logger::LogType::Warning, LIBISDB_STR("書き出し待ちデータを全て書き出すのに時間が掛かり過ぎているため中止します。"));
+			Log(Logger::LogType::Warning, UiText(LIBISDB_STR("Aborted: writing out the pending data is taking too long."), LIBISDB_STR("書き出し待ちデータを全て書き出すのに時間が掛かり過ぎているため中止します。")));
 			return false;
 		}
 

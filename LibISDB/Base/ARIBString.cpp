@@ -34,9 +34,97 @@
 #include "../Utilities/StringUtilities.hpp"
 #include "DebugDef.hpp"
 
+#include <atomic>
+
 
 namespace LibISDB
 {
+
+namespace
+{
+
+// 全デコードに加えるフラグ。設定変更で書き換わり、解析スレッドから読むので atomic。
+std::atomic<unsigned int> g_DefaultDecodeFlags{0};
+
+}
+
+
+// AutoLatin: G0 の既定は漢字だが、符号切り替えを付けずに ASCII を送る放送がある。
+// 符号切り替えなし・GR バイトなし・英数字を含み GL の 3/4 以上がテキストらしい (発見的) ときだけ英数と読む。
+bool ARIBStringDecoder::IsUndesignatedLatinText(const uint8_t *pSrcData, size_t SrcLength)
+{
+	auto IsUnlikelySymbol = [](uint8_t Code) {
+		switch (Code) {
+		case '|': case '\\': case '{': case '}':
+		case '[': case ']': case '~': case '^': case '`':
+			return true;
+		}
+		return false;
+	};
+
+	auto IsTextual = [](uint8_t Code) {
+		if ((Code >= '0' && Code <= '9')
+				|| (Code >= 'A' && Code <= 'Z')
+				|| (Code >= 'a' && Code <= 'z'))
+			return true;
+		switch (Code) {
+		case ' ': case '.': case ',': case ':': case ';': case '\'':
+		case '!': case '?': case '(': case ')': case '-': case '/':
+		case '&': case '%': case '+': case '*': case '#': case '"':
+			return true;
+		}
+		return false;
+	};
+
+	size_t GLBytes = 0;
+	size_t TextBytes = 0;
+	bool fHasAlnum = false;
+
+	for (size_t i = 0; i < SrcLength; i++) {
+		const uint8_t Code = pSrcData[i];
+
+		if (Code == 0x1B || Code == 0x0E || Code == 0x0F
+				|| Code == 0x19 || Code == 0x1D)
+			return false;
+
+		if (Code >= 0xA1 && Code <= 0xFE)
+			return false;
+
+		if (IsUnlikelySymbol(Code))
+			return false;
+
+		if (Code < 0x21 || Code > 0x7E)
+			continue;
+
+		GLBytes++;
+		if (IsTextual(Code)) {
+			TextBytes++;
+			if ((Code >= '0' && Code <= '9')
+					|| (Code >= 'A' && Code <= 'Z')
+					|| (Code >= 'a' && Code <= 'z'))
+				fHasAlnum = true;
+		}
+	}
+
+	if (!fHasAlnum || GLBytes == 0)
+		return false;
+
+	return TextBytes * 4 >= GLBytes * 3;
+}
+
+
+void ARIBStringDecoder::SetDefaultDecodeFlags(DecodeFlag Flags)
+{
+	g_DefaultDecodeFlags.store(
+		static_cast<unsigned int>(Flags), std::memory_order_relaxed);
+}
+
+
+ARIBStringDecoder::DecodeFlag ARIBStringDecoder::GetDefaultDecodeFlags()
+{
+	return static_cast<DecodeFlag>(
+		g_DefaultDecodeFlags.load(std::memory_order_relaxed));
+}
 
 
 #define ARIB_STR(s) LIBISDB_ARIB_STR(s)
@@ -108,9 +196,19 @@ bool ARIBStringDecoder::DecodeInternal(
 	if ((pSrcData == nullptr) || (SrcLength == 0))
 		return false;
 
+	Flags |= GetDefaultDecodeFlags();
+
 	const bool IsCaption = !!(Flags & DecodeFlag::Caption);
 	const bool Is1Seg    = !!(Flags & DecodeFlag::OneSeg);
+	const bool IsUCS     = !!(Flags & DecodeFlag::UCS);
 	const bool IsLatin   = !!(Flags & DecodeFlag::Latin);
+
+	// 判定はこのフィールドのバイト列だけで行い、UCS (UTF-8) と字幕には適用しない。
+	// 字幕は言語コードと TCS が符号化を宣言する (指定省略もある) ので、宣言を持たない SI テキスト (局名・EIT) だけが対象。
+	const bool IsAutoLatin =
+		!!(Flags & DecodeFlag::AutoLatin)
+		&& !IsLatin && !IsUCS && !IsCaption
+		&& IsUndesignatedLatinText(pSrcData, SrcLength);
 
 	// 状態初期設定
 	m_ESCSeqCount = 0;
@@ -127,6 +225,12 @@ bool ARIBStringDecoder::DecodeInternal(
 		m_CodeG[3] = CodeSet::LatinSpecial;
 		m_LockingGL = 0;
 		m_LockingGR = 2;
+	} else if (IsAutoLatin) {
+		// 条件を満たしたので GL を英数として読む。SBTVD の Latin 符号化ではないので G2/G3 は触らず、ASCII を半角で出す。
+		// m_IsLatin は半角表を選ぶフラグとして SBTVD と共有 (PutAlphanumericChar / IsSmallCharMode)。
+		m_CodeG[0] = CodeSet::Alphanumeric;
+		m_LockingGL = 0;
+		m_LockingGR = 2;
 	} else if (IsCaption && Is1Seg) {
 		m_CodeG[1] = CodeSet::DRCS_1;
 		m_LockingGL = 1;
@@ -136,7 +240,7 @@ bool ARIBStringDecoder::DecodeInternal(
 		m_LockingGR = 2;
 	}
 
-	m_CharSize = IsLatin ? CharSize::Medium : CharSize::Normal;
+	m_CharSize = (IsLatin || IsAutoLatin) ? CharSize::Medium : CharSize::Normal;
 	if (IsCaption) {
 		m_CharColorIndex = 7;
 		m_BackColorIndex = 8;
@@ -150,7 +254,7 @@ bool ARIBStringDecoder::DecodeInternal(
 	m_RPC = 1;
 
 	m_IsCaption = IsCaption;
-	m_IsLatin = IsLatin;
+	m_IsLatin = IsLatin || IsAutoLatin;
 	m_pFormatList = FormatList ? &*FormatList : nullptr;
 	m_pDRCSMap = pDRCSMap;
 
@@ -336,7 +440,9 @@ bool ARIBStringDecoder::DecodeString(const uint8_t *pSrcData, size_t SrcLength, 
 					if (++SrcPos >= SrcLength)
 						return false;
 					if (pSrcData[SrcPos] == 0x20) {
-						m_DefPalette = pSrcData[++SrcPos] & 0x0F;
+						if (++SrcPos >= SrcLength)
+							return false;
+						m_DefPalette = pSrcData[SrcPos] & 0x0F;
 					} else {
 						switch (pSrcData[SrcPos] & 0xF0) {
 						case 0x40:

@@ -85,6 +85,13 @@ namespace LibISDB
 			uint16_t PID;
 		};
 
+		struct EmergencyInfo {
+			uint16_t ServiceID;
+			bool StartEndFlag;
+			bool SignalLevel;
+			std::vector<uint16_t> AreaCodeList;
+		};
+
 		struct ServiceInfo {
 			bool IsPMTAcquired;
 			uint16_t ServiceID;
@@ -103,6 +110,7 @@ namespace LibISDB
 			String ServiceName;
 			uint8_t ServiceType;
 			uint16_t LogoID;
+			std::vector<EmergencyInfo> EmergencyInfoList;
 		};
 
 		typedef std::vector<ServiceInfo> ServiceList;
@@ -323,6 +331,8 @@ namespace LibISDB
 
 		bool GetTOTTime(ReturnArg<DateTime> Time) const;
 		bool GetInterpolatedTOTTime(ReturnArg<DateTime> Time, OptionalReturnArg<bool> Interpolated = std::nullopt) const;
+		// TOT の地方時差 (分)。0 は記述子が無いか差が 0。極性ビットは信用せず、呼び出し側は大きさだけを使う。
+		int GetTOTLocalTimeOffset(uint32_t CountryCode, uint8_t CountryRegionID = 0) const;
 
 		bool GetSatelliteDeliverySystemList(ReturnArg<SatelliteDeliverySystemList> List) const;
 		bool GetTerrestrialDeliverySystemList(ReturnArg<TerrestrialDeliverySystemList> List) const;

@@ -29,6 +29,8 @@
 #include "../Utilities/Sort.hpp"
 #include "../Base/DebugDef.hpp"
 
+#include <atomic>
+
 
 namespace LibISDB
 {
@@ -266,6 +268,21 @@ const EventInfo::AudioInfo * EventInfo::GetMainAudioInfo() const
 
 
 
+std::atomic<int> g_EPGTimeBaseMinutes{9 * 60};
+
+
+void SetEPGTimeBase(int Minutes)
+{
+	g_EPGTimeBaseMinutes.store(Minutes, std::memory_order_relaxed);
+}
+
+
+int GetEPGTimeBase()
+{
+	return g_EPGTimeBaseMinutes.load(std::memory_order_relaxed);
+}
+
+
 // EPGの日時(UTC+9)からUTCに変換する
 bool EPGTimeToUTCTime(const DateTime &EPGTime, ReturnArg<DateTime> UTCTime)
 {
@@ -274,7 +291,12 @@ bool EPGTimeToUTCTime(const DateTime &EPGTime, ReturnArg<DateTime> UTCTime)
 
 	UTCTime = EPGTime;
 
-	if (UTCTime->OffsetSeconds(-9 * 60 * 60))
+	const int Base = GetEPGTimeBase();
+
+	if (Base == 0)
+		return UTCTime->IsValid();
+
+	if (UTCTime->OffsetSeconds(-Base * 60))
 		return true;
 
 	UTCTime->Reset();
@@ -283,7 +305,7 @@ bool EPGTimeToUTCTime(const DateTime &EPGTime, ReturnArg<DateTime> UTCTime)
 }
 
 
-// UTCからEPGの日時(UTC+9)に変換する
+// UTCからEPGの日時に変換する
 bool UTCTimeToEPGTime(const DateTime &UTCTime, ReturnArg<DateTime> EPGTime)
 {
 	if (!EPGTime)
@@ -291,7 +313,12 @@ bool UTCTimeToEPGTime(const DateTime &UTCTime, ReturnArg<DateTime> EPGTime)
 
 	EPGTime = UTCTime;
 
-	if (EPGTime->OffsetSeconds(9 * 60 * 60))
+	const int Base = GetEPGTimeBase();
+
+	if (Base == 0)
+		return EPGTime->IsValid();
+
+	if (EPGTime->OffsetSeconds(Base * 60))
 		return true;
 
 	EPGTime->Reset();
@@ -300,7 +327,7 @@ bool UTCTimeToEPGTime(const DateTime &UTCTime, ReturnArg<DateTime> EPGTime)
 }
 
 
-// EPGの日時(UTC+9)からローカル日時に変換する
+// EPGの日時からローカル日時に変換する
 bool EPGTimeToLocalTime(const DateTime &EPGTime, ReturnArg<DateTime> LocalTime)
 {
 	if (!LocalTime)
@@ -315,7 +342,7 @@ bool EPGTimeToLocalTime(const DateTime &EPGTime, ReturnArg<DateTime> LocalTime)
 }
 
 
-// 現在の日時をEPGの日時(UTC+9)で取得する
+// 現在の日時をEPGの日時で取得する
 bool GetCurrentEPGTime(ReturnArg<DateTime> Time)
 {
 	if (!Time)
@@ -323,7 +350,12 @@ bool GetCurrentEPGTime(ReturnArg<DateTime> Time)
 
 	Time->NowUTC();
 
-	if (Time->OffsetSeconds(9 * 60 * 60))
+	const int Base = GetEPGTimeBase();
+
+	if (Base == 0)
+		return Time->IsValid();
+
+	if (Time->OffsetSeconds(Base * 60))
 		return true;
 
 	Time->Reset();

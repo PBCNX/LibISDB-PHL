@@ -66,6 +66,7 @@ namespace LibISDB
 			UnicodeSymbol = 0x0008U, /**< Unicodeの記号を利用(Unicode 5.2以降) */
 			UCS           = 0x0010U, /**< UCS符号化方式 */
 			Latin         = 0x0020U, /**< SBTVD規格のラテン文字符号化方式 */
+			AutoLatin     = 0x0040U,
 			LIBISDB_ENUM_FLAGS_TRAILER
 		};
 
@@ -120,6 +121,12 @@ namespace LibISDB
 			DecodeFlag Flags = DecodeFlag::None,
 			OptionalReturnArg<FormatList> FormatList = std::nullopt,
 			DRCSMap *pDRCSMap = nullptr);
+
+		// 全デコードに加える既定フラグ。既定は None (上流と同じ) で、TVTest はフィリピン向けに AutoLatin を設定する。
+		static void SetDefaultDecodeFlags(DecodeFlag Flags);
+		static DecodeFlag GetDefaultDecodeFlags();
+
+		static bool IsUndesignatedLatinText(const uint8_t *pSrcData, size_t SrcLength);
 
 	private:
 		/** 符号集合 */

@@ -34,6 +34,53 @@
 namespace LibISDB
 {
 
+namespace
+{
+
+bool FindNestedLocalTimeOffset(
+	const uint8_t *pData, size_t Length, LocalTimeOffsetDescriptor *pDescriptor)
+{
+	size_t Pos = 0;
+
+	while (Pos + 2 <= Length) {
+		const uint8_t Tag = pData[Pos];
+		const size_t DescriptorLength = pData[Pos + 1];
+
+		if (Pos + 2 + DescriptorLength > Length)
+			break;
+
+		if (Tag == LocalTimeOffsetDescriptor::TAG) {
+			return pDescriptor->Parse(
+				&pData[Pos], static_cast<uint16_t>(2 + DescriptorLength));
+		}
+
+		if (Tag == 0xF0 && DescriptorLength >= 2) {
+			const uint8_t *pNested = &pData[Pos + 2];
+			size_t NestedPos = 0;
+
+			while (NestedPos + 2 <= DescriptorLength) {
+				const uint8_t NestedTag = pNested[NestedPos];
+				const size_t NestedDescriptorLength = pNested[NestedPos + 1];
+
+				if (NestedPos + 2 + NestedDescriptorLength > DescriptorLength)
+					break;
+				if (NestedTag == LocalTimeOffsetDescriptor::TAG) {
+					return pDescriptor->Parse(
+						&pNested[NestedPos],
+						static_cast<uint16_t>(2 + NestedDescriptorLength));
+				}
+				NestedPos += 2 + NestedDescriptorLength;
+			}
+		}
+
+		Pos += 2 + DescriptorLength;
+	}
+
+	return false;
+}
+
+}
+
 
 void PATTable::Reset()
 {
@@ -1160,6 +1207,8 @@ void TOTTable::Reset()
 
 	m_DateTime.Reset();
 	m_DescriptorBlock.Reset();
+	m_NestedOffset.Reset();
+	m_fHasNestedOffset = false;
 }
 
 
@@ -1199,6 +1248,11 @@ int TOTTable::GetLocalTimeOffset(uint32_t CountryCode, uint8_t CountryRegionID) 
 	const LocalTimeOffsetDescriptor *pLocalTimeOffset =
 		m_DescriptorBlock.GetDescriptor<LocalTimeOffsetDescriptor>();
 
+	// トップレベルに無ければ、OnTableUpdate で解析しておいた入れ子の 0x58 (0xF0 の中。規格上あり得る形) を使う。
+	// DescriptorBlock は入れ子を展開しない。
+	if (pLocalTimeOffset == nullptr && m_fHasNestedOffset)
+		pLocalTimeOffset = &m_NestedOffset;
+
 	if ((pLocalTimeOffset == nullptr) || !pLocalTimeOffset->IsValid())
 		return 0;
 
@@ -1207,7 +1261,10 @@ int TOTTable::GetLocalTimeOffset(uint32_t CountryCode, uint8_t CountryRegionID) 
 
 		if (pLocalTimeOffset->GetTimeOffsetInfo(i, &Info)
 				&& (Info.CountryCode == CountryCode)
-				&& (Info.CountryRegionID == CountryRegionID)) {
+				&& (CountryRegionID == COUNTRY_REGION_ANY
+					|| Info.CountryRegionID == CountryRegionID)) {
+			// 符号は記述子の極性ビットのまま返す。オンエアでは +08:00 の国で「西」のビットが立つことがあるので、
+			// 呼び出し側は符号を信用せず大きさだけを使い、符号はプロファイルが決めること。
 			return Info.LocalTimeOffsetPolarity ? -static_cast<int>(Info.LocalTimeOffset) : Info.LocalTimeOffset;
 		}
 	}
@@ -1237,6 +1294,11 @@ bool TOTTable::OnTableUpdate(const PSISection *pCurSection, const PSISection *pO
 	const uint16_t DescriptorLength = Load16(&pData[5]) & 0x0FFF;
 	if ((DescriptorLength > 0) && (DescriptorLength <= DataSize - 7))
 		m_DescriptorBlock.ParseBlock(&pData[7], DescriptorLength);
+
+	m_fHasNestedOffset = false;
+	if ((DescriptorLength > 0) && (DescriptorLength <= DataSize - 7))
+		m_fHasNestedOffset = FindNestedLocalTimeOffset(
+			&pData[7], DescriptorLength, &m_NestedOffset);
 	else
 		m_DescriptorBlock.Reset();
 

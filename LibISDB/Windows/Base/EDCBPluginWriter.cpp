@@ -28,6 +28,7 @@
 #include "../../LibISDBWindows.hpp"
 #include "EDCBPluginWriter.hpp"
 #include "../../Base/DebugDef.hpp"
+#include "../../LibISDBLocalize.hpp"
 
 
 namespace LibISDB
@@ -60,7 +61,7 @@ bool EDCBPluginWriter::Load(const String &FileName)
 
 	HMODULE hLib = ::LoadLibrary(FileName.c_str());
 	if (hLib == nullptr) {
-		SetWin32Error(::GetLastError(), LIBISDB_STR("DLLをロードできません。"));
+		SetWin32Error(::GetLastError(), UiText(LIBISDB_STR("Cannot load the DLL."), LIBISDB_STR("DLLをロードできません。")));
 		return false;
 	}
 
@@ -80,14 +81,14 @@ bool EDCBPluginWriter::Load(const String &FileName)
 	if (!pCreateCtrl || !m_pDeleteCtrl || !m_pStartSave || !m_pStopSave
 			|| !m_pGetSaveFilePath || !m_pAddTSBuff) {
 		::FreeLibrary(hLib);
-		SetError(ErrorCode::GetPluginFunction, LIBISDB_STR("プラグインから必要な関数を取得できません。"));
+		SetError(ErrorCode::GetPluginFunction, UiText(LIBISDB_STR("Cannot get the required functions from the plug-in."), LIBISDB_STR("プラグインから必要な関数を取得できません。")));
 		return false;
 	}
 
 	DWORD ID;
 	if (!pCreateCtrl(&ID)) {
 		::FreeLibrary(hLib);
-		SetError(ErrorCode::CreateCtrl, LIBISDB_STR("保存用インスタンスを作成できません。"));
+		SetError(ErrorCode::CreateCtrl, UiText(LIBISDB_STR("Cannot create the instance for saving."), LIBISDB_STR("保存用インスタンスを作成できません。")));
 		return false;
 	}
 
@@ -119,7 +120,7 @@ bool EDCBPluginWriter::Open(const String &FileName, OpenFlag Flags)
 	}
 
 	if (!m_pStartSave(m_ID, FileName.c_str(), !!(Flags & OpenFlag::Overwrite), m_PreallocationUnit)) {
-		SetError(ErrorCode::StartSave, LIBISDB_STR("プラグインでの保存を開始できません。"));
+		SetError(ErrorCode::StartSave, UiText(LIBISDB_STR("Cannot start saving through the plug-in."), LIBISDB_STR("プラグインでの保存を開始できません。")));
 		return false;
 	}
 

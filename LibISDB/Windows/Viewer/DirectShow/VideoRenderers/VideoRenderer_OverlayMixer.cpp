@@ -29,6 +29,7 @@
 #include "VideoRenderer_OverlayMixer.hpp"
 #include "../DirectShowUtilities.hpp"
 #include "../../../../Base/DebugDef.hpp"
+#include "../../../../LibISDBLocalize.hpp"
 
 
 namespace LibISDB::DirectShow
@@ -49,13 +50,13 @@ bool VideoRenderer_OverlayMixer::Initialize(
 		CLSID_OverlayMixer, nullptr, CLSCTX_INPROC_SERVER,
 		IID_PPV_ARGS(m_Renderer.GetPP()));
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("Overlay Mixer のインスタンスを作成できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot create the Overlay Mixer instance."), LIBISDB_STR("Overlay Mixer のインスタンスを作成できません。")));
 		return false;
 	}
 	hr = pGraphBuilder->AddFilter(m_Renderer.Get(), L"Overlay Mixer");
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("OverlayMixer をフィルタグラフに追加できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot add Overlay Mixer to the filter graph."), LIBISDB_STR("OverlayMixer をフィルタグラフに追加できません。")));
 		return false;
 	}
 
@@ -64,21 +65,21 @@ bool VideoRenderer_OverlayMixer::Initialize(
 		IID_PPV_ARGS(m_CaptureGraphBuilder2.GetPP()));
 	if (FAILED(hr)) {
 		m_Renderer.Release();
-		SetHRESULTError(hr, LIBISDB_STR("Capture Graph Builder2 のインスタンスを作成できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot create the Capture Graph Builder2 instance."), LIBISDB_STR("Capture Graph Builder2 のインスタンスを作成できません。")));
 		return false;
 	}
 	hr = m_CaptureGraphBuilder2->SetFiltergraph(pGraphBuilder);
 	if (FAILED(hr)) {
 		m_Renderer.Release();
 		m_CaptureGraphBuilder2.Release();
-		SetHRESULTError(hr, LIBISDB_STR("Capture Graph Builder2 にフィルタグラフを設定できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot set the filter graph on Capture Graph Builder2."), LIBISDB_STR("Capture Graph Builder2 にフィルタグラフを設定できません。")));
 		return false;
 	}
 	hr = m_CaptureGraphBuilder2->RenderStream(nullptr, nullptr, pInputPin, m_Renderer.Get(), nullptr);
 	if (FAILED(hr)) {
 		m_Renderer.Release();
 		m_CaptureGraphBuilder2.Release();
-		SetHRESULTError(hr, LIBISDB_STR("映像レンダラを構築できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot build the video renderer."), LIBISDB_STR("映像レンダラを構築できません。")));
 		return false;
 	}
 

@@ -36,6 +36,7 @@
 #include <shlwapi.h>
 #include "../DirectShowUtilities.hpp"
 #include "../../../../Base/DebugDef.hpp"
+#include "../../../../LibISDBLocalize.hpp"
 
 
 #pragma comment(lib, "mfuuid.lib")
@@ -76,7 +77,7 @@ bool VideoRenderer_EVR::Initialize(
 		wc.lpszMenuName = nullptr;
 		wc.lpszClassName = EVR_VIDEO_WINDOW_CLASS;
 		if (::RegisterClass(&wc) == 0) {
-			SetWin32Error(::GetLastError(), LIBISDB_STR("EVRウィンドウクラスを登録できません。"));
+			SetWin32Error(::GetLastError(), UiText(LIBISDB_STR("Cannot register the EVR window class."), LIBISDB_STR("EVRウィンドウクラスを登録できません。")));
 			return false;
 		}
 		Registered = true;
@@ -87,7 +88,7 @@ bool VideoRenderer_EVR::Initialize(
 		WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, 0, 0,
 		hwndRender, nullptr, hinst, this);
 	if (m_hwndVideo == nullptr) {
-		SetWin32Error(::GetLastError(), LIBISDB_STR("EVRウィンドウを作成できません。"));
+		SetWin32Error(::GetLastError(), UiText(LIBISDB_STR("Cannot create the EVR window."), LIBISDB_STR("EVRウィンドウを作成できません。")));
 		return false;
 	}
 #endif
@@ -100,27 +101,27 @@ bool VideoRenderer_EVR::Initialize(
 	if (FAILED(hr)) {
 		SetError(
 			HRESULTErrorCode(hr),
-			LIBISDB_STR("EVRのインスタンスを作成できません。"),
-			LIBISDB_STR("システムがEVRに対応していない可能性があります。"));
+			UiText(LIBISDB_STR("Cannot create the EVR instance."), LIBISDB_STR("EVRのインスタンスを作成できません。")),
+			UiText(LIBISDB_STR("The system may not support EVR."), LIBISDB_STR("システムがEVRに対応していない可能性があります。")));
 		goto OnError;
 	}
 
 	hr = pGraphBuilder->AddFilter(m_Renderer.Get(), L"EVR");
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("EVRをフィルタグラフに追加できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot add EVR to the filter graph."), LIBISDB_STR("EVRをフィルタグラフに追加できません。")));
 		goto OnError;
 	}
 
 	hr = InitializePresenter(m_Renderer.Get());
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("カスタムプレゼンタを初期化できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot initialize the custom presenter."), LIBISDB_STR("カスタムプレゼンタを初期化できません。")));
 		goto OnError;
 	}
 
 	IEVRFilterConfig *pFilterConfig;
 	hr = m_Renderer.QueryInterface(&pFilterConfig);
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("IEVRFilterConfig を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IEVRFilterConfig."), LIBISDB_STR("IEVRFilterConfig を取得できません。")));
 		goto OnError;
 	}
 	pFilterConfig->SetNumberOfStreams(1);
@@ -129,7 +130,7 @@ bool VideoRenderer_EVR::Initialize(
 	IMFGetService *pGetService;
 	hr = m_Renderer.QueryInterface(&pGetService);
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("IMFGetService を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IMFGetService."), LIBISDB_STR("IMFGetService を取得できません。")));
 		goto OnError;
 	}
 
@@ -137,7 +138,7 @@ bool VideoRenderer_EVR::Initialize(
 	hr = pGetService->GetService(MR_VIDEO_RENDER_SERVICE, IID_PPV_ARGS(&pDisplayControl));
 	if (FAILED(hr)) {
 		pGetService->Release();
-		SetHRESULTError(hr, LIBISDB_STR("IMFVideoDisplayControl を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IMFVideoDisplayControl."), LIBISDB_STR("IMFVideoDisplayControl を取得できません。")));
 		goto OnError;
 	}
 #ifdef LIBISDB_EVR_USE_VIDEO_WINDOW
@@ -161,7 +162,7 @@ bool VideoRenderer_EVR::Initialize(
 	hr = pGetService->GetService(MR_VIDEO_MIXER_SERVICE, IID_PPV_ARGS(&pVideoProcessor));
 	if (FAILED(hr)) {
 		pGetService->Release();
-		SetHRESULTError(hr, LIBISDB_STR("IMFVideoProcessor を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IMFVideoProcessor."), LIBISDB_STR("IMFVideoProcessor を取得できません。")));
 		goto OnError;
 	}
 	pVideoProcessor->SetBackgroundColor(RGB(0, 0, 0));
@@ -209,13 +210,13 @@ bool VideoRenderer_EVR::Initialize(
 	IFilterGraph2 *pFilterGraph2;
 	hr = pGraphBuilder->QueryInterface(IID_PPV_ARGS(&pFilterGraph2));
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("IFilterGraph2 を取得できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot get IFilterGraph2."), LIBISDB_STR("IFilterGraph2 を取得できません。")));
 		goto OnError;
 	}
 	hr = pFilterGraph2->RenderEx(pInputPin, AM_RENDEREX_RENDERTOEXISTINGRENDERERS, nullptr);
 	pFilterGraph2->Release();
 	if (FAILED(hr)) {
-		SetHRESULTError(hr, LIBISDB_STR("映像レンダラを構築できません。"));
+		SetHRESULTError(hr, UiText(LIBISDB_STR("Cannot build the video renderer."), LIBISDB_STR("映像レンダラを構築できません。")));
 		goto OnError;
 	}
 
@@ -438,6 +439,11 @@ IMFVideoDisplayControl * VideoRenderer_EVR::GetVideoDisplayControl() const
 	HRESULT hr;
 	IMFGetService *pGetService;
 	IMFVideoDisplayControl *pDisplayControl;
+
+	// The renderer can be gone when this runs: a service change tears the graph down while a window message is on its way,
+	// so the caller's own m_Renderer check is not enough.
+	if (!m_Renderer)
+		return nullptr;
 
 	hr = m_Renderer.QueryInterface(&pGetService);
 	if (FAILED(hr))

@@ -1575,6 +1575,18 @@ bool AnalyzerFilter::GetTOTTime(ReturnArg<DateTime> Time) const
 }
 
 
+int AnalyzerFilter::GetTOTLocalTimeOffset(uint32_t CountryCode, uint8_t CountryRegionID) const
+{
+	BlockLock Lock(m_FilterLock);
+
+	const TOTTable *pTOTTable = m_PIDMapManager.GetMapTarget<TOTTable>(PID_TOT);
+	if (pTOTTable == nullptr)
+		return 0;
+
+	return pTOTTable->GetLocalTimeOffset(CountryCode, CountryRegionID);
+}
+
+
 bool AnalyzerFilter::GetInterpolatedTOTTime(ReturnArg<DateTime> Time, OptionalReturnArg<bool> Interpolated) const
 {
 	// PCRで補間したTOT時刻を取得する
@@ -2073,6 +2085,32 @@ void AnalyzerFilter::OnPMTSection(const PSITableBase *pTable, const PSISection *
 			});
 	}
 
+	// 緊急情報記述子 (0xFC、EWBS のトリガー) の内容を ServiceInfo に載せる。
+	Info.EmergencyInfoList.clear();
+	if (const DescriptorBlock *pPMTDesc = pPMTTable->GetPMTDescriptorBlock(); pPMTDesc != nullptr) {
+		pPMTDesc->EnumDescriptors<EmergencyInformationDescriptor>(
+			[&Info](const EmergencyInformationDescriptor *pDesc) {
+				if (pDesc == nullptr)
+					return;
+
+				for (int i = 0; i < pDesc->GetServiceCount(); i++) {
+					EmergencyInformationDescriptor::ServiceInfo ServiceInfo;
+
+					if (!pDesc->GetServiceInfo(i, &ServiceInfo))
+						continue;
+
+					EmergencyInfo Emergency;
+
+					Emergency.ServiceID = ServiceInfo.ServiceID;
+					Emergency.StartEndFlag = ServiceInfo.StartEndFlag;
+					Emergency.SignalLevel = ServiceInfo.SignalLevel;
+					Emergency.AreaCodeList = ServiceInfo.AreaCodeList;
+
+					Info.EmergencyInfoList.push_back(std::move(Emergency));
+				}
+			});
+	}
+
 	// 更新済みマーク
 	Info.IsPMTAcquired = true;
 
@@ -2177,8 +2215,7 @@ void AnalyzerFilter::OnSDTSection(const PSITableBase *pTable, const PSISection *
 
 		// ここで引っ掛かる場合、PAT と SDT で transport_stream_id が違っている
 		LIBISDB_ASSERT((m_TransportStreamID == TRANSPORT_STREAM_ID_INVALID) || (m_TransportStreamID == pSDTTable->GetTransportStreamID()));
-		// ここで引っ掛かる場合、NIT と SDT で network_id が違っている
-		LIBISDB_ASSERT((m_NetworkID == NETWORK_ID_INVALID) || (m_NetworkID == pSDTTable->GetOriginalNetworkID()));
+		// NIT と SDT は実放送で original_network_id が食い違うことがあるが、SDT が正なので下の代入は無条件。
 
 		m_TransportStreamID = pSDTTable->GetTransportStreamID();
 		m_NetworkID = pSDTTable->GetOriginalNetworkID();
@@ -2237,10 +2274,9 @@ void AnalyzerFilter::OnNITSection(const PSITableBase *pTable, const PSISection *
 	if (pNITTable == nullptr)
 		return;
 
-	// ここで引っ掛かる場合、SDT と NIT で network_id が違っている
-	LIBISDB_ASSERT((m_NetworkID == NETWORK_ID_INVALID) || (m_NetworkID == pNITTable->GetNetworkID()));
-
-	m_NetworkID = pNITTable->GetNetworkID();
+	// 実放送では SDT と NIT が食い違うことがあるが、SDT の original_network_id が正なので NIT は未設定のときだけ埋める。
+	if (m_NetworkID == NETWORK_ID_INVALID)
+		m_NetworkID = pNITTable->GetNetworkID();
 
 	LIBISDB_TRACE(LIBISDB_STR("network_id : {:04X}\n"), m_NetworkID);
 

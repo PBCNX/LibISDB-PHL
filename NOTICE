@@ -1,0 +1,14 @@
+LibISDB-PHL
+===========
+
+LibISDB-PHL is a fork of LibISDB by DBCTRADO for ISDB-T television in the
+Philippines. It is licensed under the GNU General Public License, version 2 or
+later (GPL-2.0-or-later); the license text is in Documents/License.txt.
+
+LibISDB is Copyright (C) 2017-2020 DBCTRADO.
+
+The AAC-LATM/LOAS decoding path (AACDecoder, AACDecoder_FDK, AudioDecoderFilter,
+ViewerFilter) is adapted from TVTest-ISDBTb-Internacional by sbstian1
+(GPL-2.0-or-later): https://github.com/sbstian1/TVTest-ISDBTb-Internacional
+
+PBCNX changed files in 2026; the git history shows which and when.
