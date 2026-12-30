@@ -105,12 +105,7 @@ namespace LibISDB
 
 		enum class AACDecoderType {
 			FAAD2,
-#ifdef LIBISDB_HAS_FDK_AAC
-			FDK_AAC,
-			Default = FDK_AAC,
-#else
 			Default = FAAD2,
-#endif
 		};
 
 		ViewerFilter() noexcept;

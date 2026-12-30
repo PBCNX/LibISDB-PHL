@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 // AAC-LATM/LOAS path adapted from TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
+// Channel-change fixes based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   ViewerFilter.cpp
@@ -254,10 +255,11 @@ void ViewerFilter::Reset()
 	TryBlockLock Lock(m_FilterLock);
 	Lock.TryLock(LOCK_TIMEOUT);
 
-	Flush();
-
 	SetActiveVideoPID(PID_INVALID, false);
 	SetActiveAudioPID(PID_INVALID, false);
+	Set1SegMode(false);
+
+	Flush();
 
 	//m_VideoInfo.Reset();
 }
@@ -647,8 +649,9 @@ bool ViewerFilter::OpenViewer(const OpenSettings &Settings)
 
 		if (m_pVideoParser) {
 			m_pVideoParser->AddEventListener(this);
-			// madVR は映像サイズの変化時に MediaType を設定しないと新しいサイズが適用されない
-			m_pVideoParser->SetAttachMediaType(Settings.VideoRenderer == DirectShow::VideoRenderer::RendererType::madVR);
+			m_pVideoParser->SetAttachMediaType(
+				Settings.VideoStreamType == STREAM_TYPE_H264
+				|| Settings.VideoRenderer == DirectShow::VideoRenderer::RendererType::madVR);
 			if (m_pVideoStreamCallback)
 				m_pVideoParser->SetStreamCallback(m_pVideoStreamCallback);
 			ApplyAdjustVideoSampleOptions();
@@ -947,11 +950,9 @@ bool ViewerFilter::Flush()
 {
 	LIBISDB_TRACE(LIBISDB_STR("ViewerFilter::Flush()\n"));
 
-	/*
 	TryBlockLock Lock(m_FilterLock);
 	if (!Lock.TryLock(LOCK_TIMEOUT))
 		return false;
-	*/
 
 	if (!m_SourceFilter)
 		return false;
@@ -1676,11 +1677,6 @@ LPCTSTR ViewerFilter::GetAACDecoderName(AACDecoderType Type)
 	switch (Type) {
 	case AACDecoderType::FAAD2:
 		return TEXT("FAAD2");
-
-#ifdef LIBISDB_HAS_FDK_AAC
-	case AACDecoderType::FDK_AAC:
-		return TEXT("Fraunhofer FDK AAC");
-#endif
 	}
 
 	return nullptr;
@@ -1698,12 +1694,6 @@ bool ViewerFilter::GetAACDecoderVersion(AACDecoderType Type, std::string *pVersi
 	case AACDecoderType::FAAD2:
 		Decoder = DirectShow::AudioDecoderFilter::DecoderType::AAC;
 		break;
-
-#ifdef LIBISDB_HAS_FDK_AAC
-	case AACDecoderType::FDK_AAC:
-		Decoder = DirectShow::AudioDecoderFilter::DecoderType::FDK_AAC;
-		break;
-#endif
 
 	default:
 		pVersion->clear();
@@ -2166,26 +2156,13 @@ void ViewerFilter::SetAudioDecoderType(BYTE StreamType)
 	if (!m_AudioDecoder)
 		return;
 
-	// Stream type 0x11 is MPEG-4 Audio over LATM/LOAS, no ADTS framing. Use FDK even when the user chose ADTS-only FAAD2;
-	// the transport is set before the decoder opens.
+	// Stream type 0x11 is MPEG-4 Audio over LATM/LOAS; the transport is set before the decoder opens.
 	const bool fLATM = StreamType == STREAM_TYPE_MPEG4_AUDIO;
 
 	DirectShow::AudioDecoderFilter::DecoderType Type;
 
-	if (StreamType == STREAM_TYPE_AAC) {
-#ifdef LIBISDB_HAS_FDK_AAC
-		Type = m_AACDecoderType == AACDecoderType::FDK_AAC
-			? DirectShow::AudioDecoderFilter::DecoderType::FDK_AAC
-			: DirectShow::AudioDecoderFilter::DecoderType::AAC;
-#else
+	if (StreamType == STREAM_TYPE_AAC || fLATM) {
 		Type = DirectShow::AudioDecoderFilter::DecoderType::AAC;
-#endif
-	} else if (fLATM) {
-#ifdef LIBISDB_HAS_FDK_AAC
-		Type = DirectShow::AudioDecoderFilter::DecoderType::FDK_AAC;
-#else
-		Type = DirectShow::AudioDecoderFilter::DecoderType::AAC;
-#endif
 	} else if (StreamType == STREAM_TYPE_MPEG1_AUDIO
 			|| StreamType == STREAM_TYPE_MPEG2_AUDIO) {
 		Type = DirectShow::AudioDecoderFilter::DecoderType::MPEGAudio;

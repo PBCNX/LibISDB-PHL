@@ -46,70 +46,328 @@ namespace
 // 全デコードに加えるフラグ。設定変更で書き換わり、解析スレッドから読むので atomic。
 std::atomic<unsigned int> g_DefaultDecodeFlags{0};
 
+bool IsDesignationOrShift(uint8_t Code)
+{
+	return Code == 0x1B || Code == 0x0E || Code == 0x0F
+		|| Code == 0x19 || Code == 0x1D;
+}
+
+bool IsUnlikelySymbol(uint8_t Code)
+{
+	switch (Code) {
+	case '|': case '\\': case '{': case '}':
+	case '[': case ']': case '~': case '^': case '`':
+		return true;
+	}
+	return false;
+}
+
+bool IsTextualCode(uint8_t Code)
+{
+	if ((Code >= '0' && Code <= '9')
+			|| (Code >= 'A' && Code <= 'Z')
+			|| (Code >= 'a' && Code <= 'z'))
+		return true;
+	switch (Code) {
+	case ' ': case '.': case ',': case ':': case ';': case '\'':
+	case '!': case '?': case '(': case ')': case '-': case '/':
+	case '&': case '%': case '+': case '*': case '#': case '"':
+		return true;
+	}
+	return false;
+}
+
+bool IsTextualCodePoint(uint32_t CodePoint)
+{
+	if (CodePoint < 0x80)
+		return IsTextualCode(static_cast<uint8_t>(CodePoint));
+	return CodePoint >= 0xA0 && CodePoint != 0x00AD;
+}
+
+bool IsAlnumCodePoint(uint32_t CodePoint)
+{
+	if ((CodePoint >= '0' && CodePoint <= '9')
+			|| (CodePoint >= 'A' && CodePoint <= 'Z')
+			|| (CodePoint >= 'a' && CodePoint <= 'z'))
+		return true;
+	if (CodePoint >= 0x00C0 && CodePoint <= 0x00FF)
+		return CodePoint != 0x00D7 && CodePoint != 0x00F7;
+	if (CodePoint >= 0x0100 && CodePoint <= 0x024F)
+		return true;
+	return (CodePoint >= 0x3040 && CodePoint <= 0x30FF)
+		|| (CodePoint >= 0x3400 && CodePoint <= 0x9FFF)
+		|| (CodePoint >= 0xAC00 && CodePoint <= 0xD7AF)
+		|| (CodePoint >= 0x20000 && CodePoint <= 0x2FA1F);
+}
+
+size_t DecodeUtf8(const uint8_t *pData, size_t Length, uint32_t *pCodePoint)
+{
+	if (Length == 0)
+		return 0;
+
+	const uint8_t First = pData[0];
+
+	if (First < 0x80) {
+		*pCodePoint = First;
+		return 1;
+	}
+	if (First >= 0xC2 && First <= 0xDF) {
+		if (Length < 2 || (pData[1] & 0xC0) != 0x80)
+			return 0;
+		*pCodePoint = ((First & 0x1F) << 6) | (pData[1] & 0x3F);
+		return 2;
+	}
+	if (First >= 0xE0 && First <= 0xEF) {
+		if (Length < 3 || (pData[1] & 0xC0) != 0x80 || (pData[2] & 0xC0) != 0x80)
+			return 0;
+		if (First == 0xE0 && pData[1] < 0xA0)
+			return 0;
+		if (First == 0xED && pData[1] >= 0xA0)
+			return 0;
+		*pCodePoint = ((First & 0x0F) << 12) | ((pData[1] & 0x3F) << 6) | (pData[2] & 0x3F);
+		return 3;
+	}
+	if (First >= 0xF0 && First <= 0xF4) {
+		if (Length < 4 || (pData[1] & 0xC0) != 0x80 || (pData[2] & 0xC0) != 0x80
+				|| (pData[3] & 0xC0) != 0x80)
+			return 0;
+		if (First == 0xF0 && pData[1] < 0x90)
+			return 0;
+		if (First == 0xF4 && pData[1] >= 0x90)
+			return 0;
+		*pCodePoint = ((First & 0x07) << 18) | ((pData[1] & 0x3F) << 12)
+			| ((pData[2] & 0x3F) << 6) | (pData[3] & 0x3F);
+		return 4;
+	}
+	return 0;
+}
+
+void AppendCodePoint(ARIBStringDecoder::InternalString *pDstString, uint32_t CodePoint)
+{
+#ifdef LIBISDB_ARIB_STR_IS_WCHAR
+	if (CodePoint < 0x10000) {
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(CodePoint));
+	} else {
+		CodePoint -= 0x10000;
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0xD800 | (CodePoint >> 10)));
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0xDC00 | (CodePoint & 0x3FF)));
+	}
+#else
+	if (CodePoint < 0x80) {
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(CodePoint));
+	} else if (CodePoint < 0x800) {
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0xC0 | (CodePoint >> 6)));
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0x80 | (CodePoint & 0x3F)));
+	} else if (CodePoint < 0x10000) {
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0xE0 | (CodePoint >> 12)));
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0x80 | ((CodePoint >> 6) & 0x3F)));
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0x80 | (CodePoint & 0x3F)));
+	} else {
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0xF0 | (CodePoint >> 18)));
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0x80 | ((CodePoint >> 12) & 0x3F)));
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0x80 | ((CodePoint >> 6) & 0x3F)));
+		pDstString->push_back(static_cast<ARIBStringDecoder::InternalChar>(0x80 | (CodePoint & 0x3F)));
+	}
+#endif
+}
+
+bool IsKanaOrKanji(uint32_t CodePoint)
+{
+	return (CodePoint >= 0x3040 && CodePoint <= 0x30FF)
+		|| (CodePoint >= 0x31F0 && CodePoint <= 0x31FF)
+		|| (CodePoint >= 0x3400 && CodePoint <= 0x4DBF)
+		|| (CodePoint >= 0x4E00 && CodePoint <= 0x9FFF)
+		|| (CodePoint >= 0xF900 && CodePoint <= 0xFAFF)
+		|| (CodePoint >= 0xFF66 && CodePoint <= 0xFF9F)
+		|| (CodePoint >= 0x20000 && CodePoint <= 0x323AF);
+}
+
+uint32_t ToHalfwidthCodePoint(uint32_t CodePoint)
+{
+	if (CodePoint == 0x3000)
+		return 0x20;
+	if (CodePoint >= 0xFF01 && CodePoint <= 0xFF5E)
+		return CodePoint - 0xFEE0;
+	if (CodePoint == 0xFFE3)
+		return 0x203E;
+	if (CodePoint == 0xFFE5)
+		return 0x00A5;
+	return CodePoint;
+}
+
 }
 
 
 // AutoLatin: G0 の既定は漢字だが、符号切り替えを付けずに ASCII を送る放送がある。
-// 符号切り替えなし・GR バイトなし・英数字を含み GL の 3/4 以上がテキストらしい (発見的) ときだけ英数と読む。
-bool ARIBStringDecoder::IsUndesignatedLatinText(const uint8_t *pSrcData, size_t SrcLength)
+// 符号切り替えがなく、英数字を含み、3/4 以上がテキストらしいときだけ英数と読む。
+// UTF-8 として正しい高バイトは UTF-8、少数の不正な高バイトは Latin-1 として扱う。
+ARIBStringDecoder::UndesignatedTextKind ARIBStringDecoder::ClassifyUndesignatedText(
+	const uint8_t *pSrcData, size_t SrcLength)
 {
-	auto IsUnlikelySymbol = [](uint8_t Code) {
-		switch (Code) {
-		case '|': case '\\': case '{': case '}':
-		case '[': case ']': case '~': case '^': case '`':
-			return true;
-		}
-		return false;
-	};
+	if (pSrcData == nullptr)
+		return UndesignatedTextKind::Arib;
 
-	auto IsTextual = [](uint8_t Code) {
-		if ((Code >= '0' && Code <= '9')
-				|| (Code >= 'A' && Code <= 'Z')
-				|| (Code >= 'a' && Code <= 'z'))
-			return true;
-		switch (Code) {
-		case ' ': case '.': case ',': case ':': case ';': case '\'':
-		case '!': case '?': case '(': case ')': case '-': case '/':
-		case '&': case '%': case '+': case '*': case '#': case '"':
-			return true;
-		}
-		return false;
-	};
-
-	size_t GLBytes = 0;
-	size_t TextBytes = 0;
+	size_t Chars = 0;
+	size_t TextChars = 0;
+	size_t HighChars = 0;
+	size_t InvalidHigh = 0;
 	bool fHasAlnum = false;
+	bool fHasHigh = false;
+	bool fHasRawHighControl = false;
+	bool fHasSpace = false;
+	bool fHasUnlikelySymbol = false;
+	bool fAllUtf8Ph = true;
+	bool fHasOtherInvalid = false;
+	bool fHasUtf8Seq = false;
 
 	for (size_t i = 0; i < SrcLength; i++) {
 		const uint8_t Code = pSrcData[i];
 
-		if (Code == 0x1B || Code == 0x0E || Code == 0x0F
-				|| Code == 0x19 || Code == 0x1D)
-			return false;
+		if (IsDesignationOrShift(Code))
+			return UndesignatedTextKind::Arib;
 
-		if (Code >= 0xA1 && Code <= 0xFE)
-			return false;
+		if (Code == ' ')
+			fHasSpace = true;
 
-		if (IsUnlikelySymbol(Code))
-			return false;
-
-		if (Code < 0x21 || Code > 0x7E)
+		if (Code < 0x80) {
+			if (Code >= 0x21 && Code <= 0x7E) {
+				Chars++;
+				if (IsUnlikelySymbol(Code))
+					fHasUnlikelySymbol = true;
+				if (IsTextualCode(Code)) {
+					TextChars++;
+					if (IsAlnumCodePoint(Code))
+						fHasAlnum = true;
+				}
+			}
 			continue;
+		}
 
-		GLBytes++;
-		if (IsTextual(Code)) {
-			TextBytes++;
-			if ((Code >= '0' && Code <= '9')
-					|| (Code >= 'A' && Code <= 'Z')
-					|| (Code >= 'a' && Code <= 'z'))
+		if (Code <= 0x9F) {
+			fHasRawHighControl = true;
+			continue;
+		}
+
+		fHasHigh = true;
+		uint32_t CodePoint = 0;
+		const size_t CodeLength = DecodeUtf8(pSrcData + i, SrcLength - i, &CodePoint);
+
+		HighChars++;
+		Chars++;
+		if (CodeLength > 1) {
+			fHasUtf8Seq = true;
+			if (IsTextualCodePoint(CodePoint))
+				TextChars++;
+			if (IsAlnumCodePoint(CodePoint))
 				fHasAlnum = true;
+			if (!(CodePoint < 0x0530
+					|| (CodePoint >= 0x2000 && CodePoint <= 0x2BFF)
+					|| (CodePoint >= 0x3000 && CodePoint <= 0x30FF)
+					|| (CodePoint >= 0x3400 && CodePoint <= 0x9FFF)
+					|| (CodePoint >= 0xFF00 && CodePoint <= 0xFFEF)))
+				fAllUtf8Ph = false;
+			i += CodeLength - 1;
+		} else {
+			InvalidHigh++;
+			if (Code != 0xD1 && Code != 0xF1)
+				fHasOtherInvalid = true;
+			if (Code != 0xA0 && Code != 0xAD) {
+				TextChars++;
+				if (IsAlnumCodePoint(Code))
+					fHasAlnum = true;
+			}
 		}
 	}
 
-	if (!fHasAlnum || GLBytes == 0)
+	if (Chars == 0 || !fHasAlnum)
+		return UndesignatedTextKind::Arib;
+
+	if (TextChars * 4 < Chars * 3)
+		return UndesignatedTextKind::Arib;
+
+	if (fHasHigh && InvalidHigh == 0 && !fHasRawHighControl && fAllUtf8Ph)
+		return UndesignatedTextKind::Utf8;
+
+	if (fHasHigh && fHasRawHighControl)
+		return UndesignatedTextKind::Arib;
+
+	const bool fPhTildeOnly =
+		fHasHigh && !fHasUtf8Seq && InvalidHigh > 0
+		&& !fHasRawHighControl && !fHasOtherInvalid && !fHasUnlikelySymbol;
+	if ((fHasHigh || fHasUnlikelySymbol) && !fHasSpace && !fPhTildeOnly)
+		return UndesignatedTextKind::Arib;
+
+	if (InvalidHigh <= 2 && HighChars * 2 <= Chars)
+		return UndesignatedTextKind::Latin;
+
+	return UndesignatedTextKind::Arib;
+}
+
+
+bool ARIBStringDecoder::IsUndesignatedLatinText(const uint8_t *pSrcData, size_t SrcLength)
+{
+	return ClassifyUndesignatedText(pSrcData, SrcLength) != UndesignatedTextKind::Arib;
+}
+
+
+bool ARIBStringDecoder::NormalizeWideLatinText(String *pString)
+{
+	if (pString == nullptr || pString->empty())
 		return false;
 
-	return TextBytes * 4 >= GLBytes * 3;
+	for (size_t i = 0; i < pString->length(); i++) {
+#ifdef LIBISDB_WCHAR
+		uint32_t CodePoint = static_cast<uint16_t>((*pString)[i]);
+		if (CodePoint >= 0xD800 && CodePoint <= 0xDBFF && i + 1 < pString->length()) {
+			const uint32_t Low = static_cast<uint16_t>((*pString)[i + 1]);
+			if (Low >= 0xDC00 && Low <= 0xDFFF)
+				CodePoint = 0x10000 + ((CodePoint - 0xD800) << 10) + (Low - 0xDC00);
+		}
+#else
+		uint32_t CodePoint = 0;
+		const size_t CodeLength = DecodeUtf8(
+			reinterpret_cast<const uint8_t *>(pString->data() + i),
+			pString->length() - i, &CodePoint);
+		if (CodeLength == 0)
+			CodePoint = static_cast<unsigned char>((*pString)[i]);
+#endif
+		if (IsKanaOrKanji(CodePoint))
+			return false;
+	}
+
+	bool fChanged = false;
+	for (size_t i = 0; i < pString->length(); i++) {
+#ifdef LIBISDB_WCHAR
+		const uint32_t CodePoint = static_cast<uint16_t>((*pString)[i]);
+		if (CodePoint < 0x80)
+			continue;
+		const uint32_t Half = ToHalfwidthCodePoint(CodePoint);
+		if (Half != CodePoint) {
+			(*pString)[i] = static_cast<CharType>(Half);
+			fChanged = true;
+		}
+#else
+		uint32_t Decoded = 0;
+		const size_t CodeLength = DecodeUtf8(
+			reinterpret_cast<const uint8_t *>(pString->data() + i),
+			pString->length() - i, &Decoded);
+		if (CodeLength > 1) {
+			const uint32_t Half = ToHalfwidthCodePoint(Decoded);
+			if (Half != Decoded) {
+				InternalString Replacement;
+				AppendCodePoint(&Replacement, Half);
+				pString->replace(i, CodeLength,
+					String(Replacement.begin(), Replacement.end()));
+				fChanged = true;
+				i += Replacement.length() - 1;
+			} else {
+				i += CodeLength - 1;
+			}
+		}
+#endif
+	}
+
+	return fChanged;
 }
 
 
@@ -205,10 +463,12 @@ bool ARIBStringDecoder::DecodeInternal(
 
 	// 判定はこのフィールドのバイト列だけで行い、UCS (UTF-8) と字幕には適用しない。
 	// 字幕は言語コードと TCS が符号化を宣言する (指定省略もある) ので、宣言を持たない SI テキスト (局名・EIT) だけが対象。
-	const bool IsAutoLatin =
-		!!(Flags & DecodeFlag::AutoLatin)
-		&& !IsLatin && !IsUCS && !IsCaption
-		&& IsUndesignatedLatinText(pSrcData, SrcLength);
+	const UndesignatedTextKind Kind =
+		!!(Flags & DecodeFlag::AutoLatin) && !IsLatin && !IsUCS && !IsCaption
+			? ClassifyUndesignatedText(pSrcData, SrcLength)
+			: UndesignatedTextKind::Arib;
+	const bool IsAutoLatin = Kind == UndesignatedTextKind::Latin;
+	const bool IsAutoUtf8 = Kind == UndesignatedTextKind::Utf8;
 
 	// 状態初期設定
 	m_ESCSeqCount = 0;
@@ -240,7 +500,7 @@ bool ARIBStringDecoder::DecodeInternal(
 		m_LockingGR = 2;
 	}
 
-	m_CharSize = (IsLatin || IsAutoLatin) ? CharSize::Medium : CharSize::Normal;
+	m_CharSize = (IsLatin || IsAutoLatin || IsAutoUtf8) ? CharSize::Medium : CharSize::Normal;
 	if (IsCaption) {
 		m_CharColorIndex = 7;
 		m_BackColorIndex = 8;
@@ -255,10 +515,11 @@ bool ARIBStringDecoder::DecodeInternal(
 
 	m_IsCaption = IsCaption;
 	m_IsLatin = IsLatin || IsAutoLatin;
+	m_IsAutoLatin = IsAutoLatin;
 	m_pFormatList = FormatList ? &*FormatList : nullptr;
 	m_pDRCSMap = pDRCSMap;
 
-	m_IsUCS         = !!(Flags & DecodeFlag::UCS);
+	m_IsUCS         = !!(Flags & DecodeFlag::UCS) || IsAutoUtf8;
 	m_UseCharSize   = !!(Flags & DecodeFlag::UseCharSize);
 	m_UnicodeSymbol = !!(Flags & DecodeFlag::UnicodeSymbol);
 
@@ -286,6 +547,21 @@ bool ARIBStringDecoder::DecodeInternal(
 bool ARIBStringDecoder::DecodeString(const uint8_t *pSrcData, size_t SrcLength, InternalString *pDstString)
 {
 	for (size_t SrcPos = 0; SrcPos < SrcLength; SrcPos++) {
+		if (m_IsAutoLatin && pSrcData[SrcPos] >= 0x80) {
+			uint32_t CodePoint = 0;
+			const size_t CodeLength = DecodeUtf8(pSrcData + SrcPos, SrcLength - SrcPos, &CodePoint);
+			if (CodeLength > 1) {
+				if (CodePoint >= 0xA0)
+					AppendCodePoint(pDstString, CodePoint);
+				SrcPos += CodeLength - 1;
+			} else if (pSrcData[SrcPos] == 0xA0) {
+				pDstString->push_back(static_cast<InternalChar>(' '));
+			} else if (pSrcData[SrcPos] >= 0xA1) {
+				AppendCodePoint(pDstString, pSrcData[SrcPos]);
+			}
+			continue;
+		}
+
 		if (m_ESCSeqCount == 0) {
 			if (m_IsUCS && (((pSrcData[SrcPos] >= 0x21) && (pSrcData[SrcPos] <= 0x7E))
 					|| ((pSrcData[SrcPos] >= 0x80)
@@ -757,6 +1033,17 @@ void ARIBStringDecoder::PutAlphanumericChar(uint16_t Code, InternalString *pDstS
 
 	const ARIBStrTableType * Table =
 		(m_IsLatin || (m_UseCharSize && m_CharSize == CharSize::Medium)) ? AlphanumericHalfWidthTable : AlphanumericTable;
+
+	if (m_IsAutoLatin) {
+		if (Code == 0x5C) {
+			*pDstString += ARIB_STR("\\");
+			return;
+		}
+		if (Code == 0x7E) {
+			*pDstString += ARIB_STR("~");
+			return;
+		}
+	}
 
 	*pDstString += Table[Code < 0x20 ? 0 : Code - 0x20];
 }

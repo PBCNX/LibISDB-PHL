@@ -84,6 +84,7 @@
     <ClInclude Include="..\LibISDB\LibISDBVersion.hpp" />
     <ClInclude Include="..\LibISDB\LibISDBWindows.hpp" />
     <ClInclude Include="..\LibISDB\MediaParsers\ADTSParser.hpp" />
+    <ClInclude Include="..\LibISDB\MediaParsers\LATMUnpacker.hpp" />
     <ClInclude Include="..\LibISDB\MediaParsers\H264Parser.hpp" />
     <ClInclude Include="..\LibISDB\MediaParsers\H265Parser.hpp" />
     <ClInclude Include="..\LibISDB\MediaParsers\MPEG2VideoParser.hpp" />
@@ -165,6 +166,7 @@
     <ClCompile Include="..\LibISDB\Filters\TSPacketCounterFilter.cpp" />
     <ClCompile Include="..\LibISDB\Filters\TSPacketParserFilter.cpp" />
     <ClCompile Include="..\LibISDB\MediaParsers\ADTSParser.cpp" />
+    <ClCompile Include="..\LibISDB\MediaParsers\LATMUnpacker.cpp" />
     <ClCompile Include="..\LibISDB\MediaParsers\H264Parser.cpp" />
     <ClCompile Include="..\LibISDB\MediaParsers\H265Parser.cpp" />
     <ClCompile Include="..\LibISDB\MediaParsers\MPEG2VideoParser.cpp" />

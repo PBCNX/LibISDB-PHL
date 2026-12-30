@@ -83,6 +83,12 @@ namespace LibISDB
 			Special2, /**< 特殊2 */
 		};
 
+		enum class UndesignatedTextKind {
+			Arib,
+			Latin,
+			Utf8,
+		};
+
 		/** フォーマット情報 */
 		struct FormatInfo {
 			size_t Pos;               /**< 位置 */
@@ -127,6 +133,8 @@ namespace LibISDB
 		static DecodeFlag GetDefaultDecodeFlags();
 
 		static bool IsUndesignatedLatinText(const uint8_t *pSrcData, size_t SrcLength);
+		static UndesignatedTextKind ClassifyUndesignatedText(const uint8_t *pSrcData, size_t SrcLength);
+		static bool NormalizeWideLatinText(String *pString);
 
 	private:
 		/** 符号集合 */
@@ -188,6 +196,7 @@ namespace LibISDB
 
 		bool m_IsCaption;
 		bool m_IsLatin;
+		bool m_IsAutoLatin;
 		bool m_IsUCS;
 		bool m_UseCharSize;
 		bool m_UnicodeSymbol;

@@ -218,6 +218,8 @@ namespace LibISDB
 		bool ReceiveData(DataStream *pData) override;
 
 	// AnalyzerFilter
+		// Drop only the present/following EPG tables (a seek or a new file on the same stream).
+		void ClearEIT();
 		int GetServiceCount() const;
 		uint16_t GetServiceID(int Index) const;
 		int GetServiceIndexByID(uint16_t ServiceID) const;

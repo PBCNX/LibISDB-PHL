@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+// Channel-change purge ordering based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 /**
  @file   BonDriverSourceFilter.hpp
  @brief  BonDriver ソースフィルタ

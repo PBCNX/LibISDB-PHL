@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 // AAC-LATM/LOAS path adapted from TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
+// Channel-change flush fixes based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   AudioDecoderFilter.cpp
@@ -29,9 +30,6 @@
 #include "../../../../LibISDBWindows.hpp"
 #include "AudioDecoderFilter.hpp"
 #include "AACDecoder_FAAD2.hpp"
-#ifdef LIBISDB_HAS_FDK_AAC
-#include "AACDecoder_FDK.hpp"
-#endif
 #include "MPEGAudioDecoder.hpp"
 #include "AC3Decoder.hpp"
 #include <mmreg.h>
@@ -102,6 +100,7 @@ AudioDecoderFilter::AudioDecoderFilter(LPUNKNOWN pUnk, HRESULT *phr)
 	, m_Delay(0)
 	, m_DelayAdjustment(0)
 	, m_StartTime(-1)
+	, m_LastFrameDuration(0)
 	, m_SampleCount(0)
 	, m_Discontinuity(true)
 	, m_InputDiscontinuity(true)
@@ -312,6 +311,22 @@ HRESULT AudioDecoderFilter::BeginFlush()
 }
 
 
+HRESULT AudioDecoderFilter::EndFlush()
+{
+	{
+		CAutoLock AutoLock(&m_cPropLock);
+
+		if (m_Decoder) {
+			m_Decoder->Reset();
+		}
+
+		ResetSync();
+	}
+
+	return CTransformFilter::EndFlush();
+}
+
+
 HRESULT AudioDecoderFilter::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
 {
 	const HRESULT hr = CTransformFilter::NewSegment(tStart, tStop, dRate);
@@ -333,6 +348,8 @@ HRESULT AudioDecoderFilter::Transform(IMediaSample *pIn, IMediaSample *pOut)
 	if (FAILED(hr))
 		return hr;
 
+	bool HeldFrameStart = false;
+
 	{
 		CAutoLock Lock(&m_cPropLock);
 
@@ -345,6 +362,12 @@ HRESULT AudioDecoderFilter::Transform(IMediaSample *pIn, IMediaSample *pOut)
 		hr = pIn->GetTime(&rtStart, &rtEnd);
 		if (FAILED(hr))
 			rtStart = -1;
+		else if (m_Decoder->GetPendingOutputFrames() > 0) {
+			if (m_LastFrameDuration > 0)
+				rtStart -= m_LastFrameDuration;
+			else
+				HeldFrameStart = true;
+		}
 		if (pIn->IsDiscontinuity() == S_OK) {
 			m_Discontinuity = true;
 			m_InputDiscontinuity = true;
@@ -447,6 +470,11 @@ HRESULT AudioDecoderFilter::Transform(IMediaSample *pIn, IMediaSample *pOut)
 			if (m_StartTime >= 0) {
 				REFERENCE_TIME rtDuration, rtStart, rtEnd;
 				rtDuration = REFERENCE_TIME_SECOND * static_cast<REFERENCE_TIME>(SampleInfo.SampleCount) / FrameInfo.Info.Frequency;
+				if (HeldFrameStart) {
+					m_StartTime -= rtDuration;
+					HeldFrameStart = false;
+				}
+				m_LastFrameDuration = rtDuration;
 				rtStart = m_StartTime;
 				m_StartTime += rtDuration;
 				// 音ずれ補正用時間シフト
@@ -1369,11 +1397,7 @@ bool AudioDecoderFilter::CreateAndOpenDecoder(DecoderType Type)
 	AudioDecoder *pDecoder = CreateDecoder(Type);
 	if (!pDecoder)
 		return false;
-	if (Type == DecoderType::AAC
-#ifdef LIBISDB_HAS_FDK_AAC
-			|| Type == DecoderType::FDK_AAC
-#endif
-			) {
+	if (Type == DecoderType::AAC) {
 		static_cast<AACDecoder *>(pDecoder)->SetLATMMode(m_LATMMode);
 	}
 	m_Decoder.reset(pDecoder);
@@ -1399,11 +1423,6 @@ AudioDecoder * AudioDecoderFilter::CreateDecoder(DecoderType Type)
 	case DecoderType::AC3:
 		return new AC3Decoder;
 
-#ifdef LIBISDB_HAS_FDK_AAC
-	case DecoderType::FDK_AAC:
-		return new AACDecoder_FDK;
-#endif
-
 	}
 
 	return nullptr;
@@ -1428,11 +1447,6 @@ bool AudioDecoderFilter::GetDecoderVersion(DecoderType Type, std::string *pVersi
 		AC3Decoder::GetVersion(pVersion);
 		return true;
 
-#ifdef LIBISDB_HAS_FDK_AAC
-	case DecoderType::FDK_AAC:
-		AACDecoder_FDK::GetVersion(pVersion);
-		return true;
-#endif
 	}
 
 	pVersion->clear();

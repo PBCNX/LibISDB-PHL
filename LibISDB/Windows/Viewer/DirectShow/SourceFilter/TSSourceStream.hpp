@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+// Channel-change discontinuity handling based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 /**
  @file   TSSourceStream.hpp
  @brief  TS ソースストリーム
@@ -31,6 +32,7 @@
 #include "RingBuffer.hpp"
 #include "../../../../Base/DataBuffer.hpp"
 #include "../../../../Utilities/Lock.hpp"
+#include <atomic>
 
 
 namespace LibISDB::DirectShow
@@ -54,16 +56,17 @@ namespace LibISDB::DirectShow
 		bool IsBufferActuallyFull();
 		int GetFillPercentage();
 		bool SetQueueSize(size_t Size);
-		size_t GetQueueSize() const noexcept { return m_QueueSize; }
+		size_t GetQueueSize() const noexcept { return m_QueueSize.load(std::memory_order_acquire); }
 		bool SetPoolSize(size_t Size);
-		size_t GetPoolSize() const noexcept { return m_PoolSize; }
+		size_t GetPoolSize() const noexcept { return m_PoolSize.load(std::memory_order_acquire); }
 		bool EnableSync(bool Enable, bool OneSeg = false);
-		bool IsSyncEnabled() const noexcept { return m_EnableSync; }
-		bool IsSyncFor1Seg() const noexcept { return m_SyncFor1Seg; }
+		bool IsSyncEnabled() const noexcept { return m_EnableSync.load(std::memory_order_acquire); }
+		bool IsSyncFor1Seg() const noexcept { return m_SyncFor1Seg.load(std::memory_order_acquire); }
 		void SetVideoPID(uint16_t PID);
 		void SetAudioPID(uint16_t PID);
 		void MapAudioPID(uint16_t AudioPID, uint16_t MapPID);
-		long long GetPTSDuration() const noexcept { return m_PTSDuration; }
+		long long GetPTSDuration() const noexcept { return m_PTSDuration.load(std::memory_order_acquire); }
+		bool ConsumeDiscontinuity() noexcept { return m_Discontinuity.exchange(false, std::memory_order_acq_rel); }
 
 	private:
 		struct PacketPTSData {
@@ -83,15 +86,16 @@ namespace LibISDB::DirectShow
 		ChunkedRingBuffer<uint8_t, TS_PACKET_SIZE, 1024> m_PacketQueue;
 		RingBuffer<PacketPTSData> m_PacketPool;
 
-		size_t m_QueueSize;
-		size_t m_PoolSize;
-		bool m_EnableSync;
-		bool m_SyncFor1Seg;
+		std::atomic<size_t> m_QueueSize;
+		std::atomic<size_t> m_PoolSize;
+		std::atomic<bool> m_EnableSync;
+		std::atomic<bool> m_SyncFor1Seg;
 		long long m_VideoPTS;
 		long long m_VideoPTSPrev;
 		long long m_AudioPTS;
 		long long m_AudioPTSPrev;
-		long long m_PTSDuration;
+		std::atomic<long long> m_PTSDuration;
+		std::atomic<bool> m_Discontinuity{false};
 		uint16_t m_VideoPID;
 		uint16_t m_AudioPID;
 		uint16_t m_MapAudioPID;

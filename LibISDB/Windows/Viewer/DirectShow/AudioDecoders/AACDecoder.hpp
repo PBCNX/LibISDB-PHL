@@ -57,6 +57,13 @@ namespace LibISDB::DirectShow
 		/** LATM/LOAS transport (ISDB-Tb, stream_type 0x11): no ADTS framing, no SPDIF passthrough */
 		void SetLATMMode(bool LATM) noexcept { m_LATMMode = LATM; }
 
+		struct StreamDecodeStats {
+			uint64_t DecodedFrames = 0;
+			uint64_t FailedFrames = 0;
+		};
+
+		const StreamDecodeStats & GetStreamDecodeStats() const noexcept { return m_StreamDecodeStats; }
+
 	protected:
 		virtual bool OpenDecoder() = 0;
 		virtual void CloseDecoder() = 0;
@@ -71,6 +78,7 @@ namespace LibISDB::DirectShow
 		const ADTSFrame *m_pADTSFrame;
 		bool m_DecodeError;
 		bool m_LATMMode = false;
+		StreamDecodeStats m_StreamDecodeStats;
 	};
 
 } // namespace LibISDB::DirectShow

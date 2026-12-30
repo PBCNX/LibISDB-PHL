@@ -59,7 +59,9 @@ namespace LibISDB::DirectShow
 			std::vector<VideoDecoderProperty> Properties;
 
 			bool bEnableDeinterlace = true;
-			TVTVIDEODEC_DeinterlaceMethod DeinterlaceMethod = TVTVIDEODEC_DEINTERLACE_BLEND;
+			// Yadif: motion-adaptive, so moving edges lose the comb lines without
+			// the ghosting of blend or the flicker of bob.
+			TVTVIDEODEC_DeinterlaceMethod DeinterlaceMethod = TVTVIDEODEC_DEINTERLACE_YADIF;
 			bool bAdaptProgressive = true;
 			bool bAdaptTelecine = true;
 			bool bSetInterlacedFlag = true;

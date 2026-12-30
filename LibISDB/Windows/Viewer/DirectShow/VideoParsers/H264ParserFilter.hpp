@@ -16,6 +16,7 @@
   along with this program; if not, write to the Free Software
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
+// Channel-change keyframe gating based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   H264ParserFilter.hpp
@@ -55,6 +56,8 @@ namespace LibISDB::DirectShow
 		HRESULT StartStreaming() override;
 		HRESULT StopStreaming() override;
 		HRESULT BeginFlush() override;
+		HRESULT EndFlush() override;
+		HRESULT NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate) override;
 
 	// VideoParser
 		bool SetAdjustSampleOptions(AdjustSampleFlag Flags) override;
@@ -107,7 +110,7 @@ namespace LibISDB::DirectShow
 
 		void Reset();
 		void ClearSampleDataQueue(SampleDataQueue *pQueue);
-		HRESULT AttachMediaType(IMediaSample *pSample, int Width, int Height);
+		HRESULT AttachMediaType(IMediaSample *pSample, int Width, int Height, bool bForce = false);
 
 		CMediaType m_MediaType;
 		H264Parser m_H264Parser;
@@ -120,6 +123,13 @@ namespace LibISDB::DirectShow
 		DWORD m_SampleCount;
 		SampleDataQueue m_SampleQueue;
 		bool m_ChangeSize;
+		bool m_Discontinuity;
+		bool m_WaitForKeyFrame;
+		bool m_SeenSPS;
+		bool m_SeenPPS;
+		bool m_HasDeliveredVideo;
+		bool m_ForceMediaTypeOnKeyFrame;
+		DWORD m_DroppedSamples;
 	};
 
 } // namespace LibISDB::DirectShow

@@ -54,6 +54,7 @@ bool AACDecoder::Open()
 
 	m_ADTSParser.Reset();
 	ClearAudioInfo();
+	m_StreamDecodeStats = StreamDecodeStats();
 
 	return true;
 }
@@ -64,6 +65,7 @@ void AACDecoder::Close()
 	CloseDecoder();
 	m_ADTSParser.Reset();
 	m_pADTSFrame = nullptr;
+	m_StreamDecodeStats = StreamDecodeStats();
 }
 
 
@@ -75,6 +77,7 @@ bool AACDecoder::Reset()
 	m_ADTSParser.Reset();
 	ClearAudioInfo();
 	m_DecodeError = false;
+	m_StreamDecodeStats = StreamDecodeStats();
 
 	return true;
 }
@@ -111,11 +114,13 @@ bool AACDecoder::Decode(const uint8_t *pData, size_t *pDataSize, ReturnArg<Decod
 
 	if (!DecodeFrame(pFrame, Info)) {
 		m_DecodeError = true;
+		m_StreamDecodeStats.FailedFrames++;
 		return false;
 	}
 
 	m_pADTSFrame = pFrame;
 	m_DecodeError = false;
+	m_StreamDecodeStats.DecodedFrames++;
 
 	return true;
 }

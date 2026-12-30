@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+// Channel-change purge ordering based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 /**
  @file   BonDriverSourceFilter.cpp
  @brief  BonDriver ソースフィルタ
@@ -423,16 +424,16 @@ bool BonDriverSourceFilter::SetChannel(uint8_t Channel)
 	StreamingRequest Request[3];
 	int RequestCount = 0;
 
-	// 未処理のストリームを破棄する
-	if (m_PurgeStreamOnChannelChange) {
-		Request[RequestCount].Type = StreamingRequest::RequestType::PurgeStream;
-		RequestCount++;
-	}
-
 	// チャンネルを変更する
 	Request[RequestCount].Type = StreamingRequest::RequestType::SetChannel;
 	Request[RequestCount].SetChannel.Channel = Channel;
 	RequestCount++;
+
+	// チャンネル切替中・切替前に溜まった旧 mux のストリームを破棄する
+	if (m_PurgeStreamOnChannelChange) {
+		Request[RequestCount].Type = StreamingRequest::RequestType::PurgeStream;
+		RequestCount++;
+	}
 
 	// 下流フィルタをリセットする
 	Request[RequestCount].Type = StreamingRequest::RequestType::Reset;
@@ -479,17 +480,17 @@ bool BonDriverSourceFilter::SetChannel(uint32_t Space, uint32_t Channel)
 	StreamingRequest Request[3];
 	int RequestCount = 0;
 
-	// 未処理のストリームを破棄する
-	if (m_PurgeStreamOnChannelChange) {
-		Request[RequestCount].Type = StreamingRequest::RequestType::PurgeStream;
-		RequestCount++;
-	}
-
 	// チャンネルを変更する
 	Request[RequestCount].Type = StreamingRequest::RequestType::SetChannel2;
 	Request[RequestCount].SetChannel2.Space = Space;
 	Request[RequestCount].SetChannel2.Channel = Channel;
 	RequestCount++;
+
+	// チャンネル切替中・切替前に溜まった旧 mux のストリームを破棄する
+	if (m_PurgeStreamOnChannelChange) {
+		Request[RequestCount].Type = StreamingRequest::RequestType::PurgeStream;
+		RequestCount++;
+	}
 
 	// 下流フィルタをリセットする
 	Request[RequestCount].Type = StreamingRequest::RequestType::Reset;

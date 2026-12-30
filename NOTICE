@@ -7,8 +7,26 @@ later (GPL-2.0-or-later); the license text is in Documents/License.txt.
 
 LibISDB is Copyright (C) 2017-2020 DBCTRADO.
 
-The AAC-LATM/LOAS decoding path (AACDecoder, AACDecoder_FDK, AudioDecoderFilter,
-ViewerFilter) is adapted from TVTest-ISDBTb-Internacional by sbstian1
+The AAC-LATM/LOAS decoding path (AACDecoder, AACDecoder_FAAD2, AudioDecoderFilter, ViewerFilter)
+is adapted from TVTest-ISDBTb-Internacional by sbstian1
 (GPL-2.0-or-later): https://github.com/sbstian1/TVTest-ISDBTb-Internacional
 
+The LATM/LOAS reader (LATMUnpacker) is PBCNX's own code.
+
+The channel-change repairs (BonDriverSourceFilter purge order, TSEngine/ViewerEngine
+service-switch flush, TSSourceStream pool discontinuity and 33-bit PTS handling,
+H264ParserFilter keyframe gate and MediaType re-attach, AudioDecoderFilter EndFlush)
+are based on the fix in TVTest-ISDBTb-Internacional by sbstian1
+(GPL-2.0-or-later): https://github.com/sbstian1/TVTest-ISDBTb-Internacional
+
+AAC decoding uses FAAD2:
+Code from FAAD2 is copyright (c) Nero AG, www.nero.com
+
+MPEG audio decoding and DirectShow helpers:
+libmad - Copyright (C) 2000-2004 Underbit Technologies, Inc.
+liba52 (a52dec) - Copyright (C) 2000-2002 Michel Lespinasse; Copyright (C) 1999-2000 Aaron Holtzman
+DirectShow BaseClasses - Copyright (c) Microsoft Corporation
+
 PBCNX changed files in 2026; the git history shows which and when.
+
+Provenance marker: libisdb-phl-pbcnx

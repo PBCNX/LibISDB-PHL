@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+// Same-mux service-switch flush based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 /**
  @file   TSEngine.hpp
  @brief  TSエンジン
@@ -84,6 +85,8 @@ namespace LibISDB
 		uint16_t GetTransportStreamID() const;
 		uint16_t GetNetworkID() const;
 		uint16_t GetEventID() const;
+		// Forget the cached present event so the next EIT (even with the same EventID) is announced.
+		void ClearEventState();
 
 		uint8_t GetVideoStreamType() const;
 		int GetVideoStreamCount(int ServiceIndex = -1) const;
@@ -130,6 +133,7 @@ namespace LibISDB
 		virtual void OnEngineClosed() {}
 		virtual void OnFilterRegistered(FilterBase *pFilter, FilterGraph::IDType ID);
 		virtual void OnServiceChanged(uint16_t ServiceID) {}
+		virtual void OnServiceSwitched(uint16_t ServiceID) {}
 		virtual void OnEventChanged(uint16_t EventID) {}
 		virtual void OnVideoStreamTypeChanged(uint8_t StreamType) {}
 		virtual void OnAudioStreamTypeChanged(uint8_t StreamType) {}

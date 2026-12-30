@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 // AAC-LATM/LOAS path adapted from TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
+// Channel-change flush fixes based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 
 /**
  @file   AudioDecoderFilter.hpp
@@ -57,6 +58,7 @@ namespace LibISDB::DirectShow
 		HRESULT StartStreaming() override;
 		HRESULT StopStreaming() override;
 		HRESULT BeginFlush() override;
+		HRESULT EndFlush() override;
 		HRESULT NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate) override;
 		HRESULT Receive(IMediaSample *pSample) override;
 
@@ -69,9 +71,6 @@ namespace LibISDB::DirectShow
 			AAC,
 			MPEGAudio,
 			AC3,
-#ifdef LIBISDB_HAS_FDK_AAC
-			FDK_AAC,
-#endif
 		};
 
 		enum class DualMonoMode {
@@ -231,6 +230,7 @@ namespace LibISDB::DirectShow
 		LONGLONG m_Delay;
 		LONGLONG m_DelayAdjustment;
 		REFERENCE_TIME m_StartTime;
+		REFERENCE_TIME m_LastFrameDuration;
 		LONGLONG m_SampleCount;
 		bool m_Discontinuity;
 		bool m_InputDiscontinuity;

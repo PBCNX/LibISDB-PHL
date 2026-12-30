@@ -33,6 +33,7 @@
 #endif
 
 #include <cctype>
+#include <cstdint>
 #include <cwctype>
 
 
@@ -168,6 +169,112 @@ LIBISDB_PRAGMA_MSVC(warning(pop))
 
 	inline bool StringEqualsI(StringView String1, StringView String2) {
 		return String1.length() == String2.length() && StringCompareI(String1, String2) == 0;
+	}
+
+	inline bool IsJapaneseText(const wchar_t *pText, int Length)
+	{
+		for (int i = 0; i < Length; i++) {
+			uint32_t Char = static_cast<uint16_t>(pText[i]);
+			if (Char >= 0xD800 && Char <= 0xDBFF && i + 1 < Length) {
+				const uint32_t Low = static_cast<uint16_t>(pText[i + 1]);
+				if (Low >= 0xDC00 && Low <= 0xDFFF) {
+					Char = 0x10000 + ((Char - 0xD800) << 10) + (Low - 0xDC00);
+					i++;
+				}
+			}
+			if ((Char >= 0x3000 && Char <= 0x30FF)
+					|| (Char >= 0x31F0 && Char <= 0x31FF)
+					|| (Char >= 0x3400 && Char <= 0x9FFF)
+					|| (Char >= 0xF900 && Char <= 0xFAFF)
+					|| (Char >= 0xFF01 && Char <= 0xFF9F)
+					|| (Char >= 0xFFE0 && Char <= 0xFFE6)
+					|| (Char >= 0x20000 && Char <= 0x323AF))
+				return true;
+		}
+		return false;
+	}
+
+	inline bool IsLineStartProhibitChar(wchar_t Char)
+	{
+		static const wchar_t Prohibit[] =
+			L")）]］｣」』】〉》”、。,，.．!！?？ー〜～…・ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎゝゞ々";
+		for (const wchar_t *p = Prohibit; *p != L'\0'; p++) {
+			if (*p == Char)
+				return true;
+		}
+		return false;
+	}
+
+	inline bool IsLineEndProhibitChar(wchar_t Char)
+	{
+		static const wchar_t Prohibit[] =
+			L"(（[［｢「『【〈《“#＃▽▼";
+		for (const wchar_t *p = Prohibit; *p != L'\0'; p++) {
+			if (*p == Char)
+				return true;
+		}
+		return false;
+	}
+
+	inline int BreakLineLength(const wchar_t *pText, int Length, bool fJapaneseHyphnation)
+	{
+		if (Length < 1) {
+			if (pText == nullptr || pText[0] == L'\0')
+				return 1;
+			if (pText[0] >= 0xD800 && pText[0] <= 0xDBFF
+					&& pText[1] >= 0xDC00 && pText[1] <= 0xDFFF)
+				return 2;
+			return 1;
+		}
+
+		int FullLength = 0;
+		while (pText[FullLength] != L'\0' && pText[FullLength] != L'\r'
+				&& pText[FullLength] != L'\n')
+			FullLength++;
+
+		if (IsJapaneseText(pText, FullLength)) {
+			if (fJapaneseHyphnation && Length > 1) {
+				const wchar_t *p = pText + Length - 1;
+				if (IsLineEndProhibitChar(*p)) {
+					p--;
+					while (p >= pText) {
+						if (!IsLineEndProhibitChar(*p)) {
+							Length = static_cast<int>(p - pText) + 1;
+							break;
+						}
+						p--;
+					}
+				} else if (IsLineStartProhibitChar(*(p + 1))) {
+					while (p > pText) {
+						if (!IsLineStartProhibitChar(*p)) {
+							if (IsLineEndProhibitChar(*(p - 1))) {
+								p--;
+								while (p >= pText) {
+									if (!IsLineEndProhibitChar(*p)) {
+										Length = static_cast<int>(p - pText) + 1;
+										break;
+									}
+									p--;
+								}
+							} else {
+								Length = static_cast<int>(p - pText);
+							}
+							break;
+						}
+						p--;
+					}
+				}
+			}
+			return Length;
+		}
+
+		if (Length < FullLength) {
+			for (int i = Length - 1; i >= 0; i--) {
+				if (pText[i] == L' ')
+					return i + 1;
+			}
+		}
+		return Length;
 	}
 
 } // namespace LibISDB

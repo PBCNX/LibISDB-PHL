@@ -90,6 +90,27 @@ void AnalyzerFilter::Reset()
 }
 
 
+void AnalyzerFilter::ClearEIT()
+{
+#ifdef LIBISDB_ANALYZER_FILTER_EIT_SUPPORT
+	BlockLock Lock(m_FilterLock);
+
+	m_PIDMapManager.UnmapTarget(PID_HEIT);
+	m_PIDMapManager.MapTarget(
+		PID_HEIT,
+		PSITableBase::CreateWithHandler<EITPfActualTable>(&AnalyzerFilter::OnEITSection, this));
+#ifdef LIBISDB_ANALYZER_FILTER_L_EIT_SUPPORT
+	m_PIDMapManager.UnmapTarget(PID_LEIT);
+	m_PIDMapManager.MapTarget(
+		PID_LEIT,
+		PSITableBase::CreateWithHandler<EITPfActualTable>(&AnalyzerFilter::OnEITSection, this));
+#endif
+
+	m_EITUpdated = false;
+#endif
+}
+
+
 bool AnalyzerFilter::ReceiveData(DataStream *pData)
 {
 	{

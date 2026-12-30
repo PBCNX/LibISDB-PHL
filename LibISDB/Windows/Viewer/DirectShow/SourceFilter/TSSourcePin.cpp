@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+// Channel-change discontinuity handling based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 /**
  @file   TSSourcePin.cpp
  @brief  TS ソースピン
@@ -323,7 +324,7 @@ bool TSSourcePin::ProcessStream()
 				const size_t Size = m_SrcStream.GetData(pSampleData, SAMPLE_PACKETS);
 				if (Size != 0) {
 					pSample->SetActualDataLength(static_cast<long>(Size * TS_PACKET_SIZE));
-					pSample->SetDiscontinuity(Discontinuity);
+					pSample->SetDiscontinuity((Discontinuity || m_SrcStream.ConsumeDiscontinuity()) ? TRUE : FALSE);
 					Deliver(pSample);
 				}
 				pSample->Release();

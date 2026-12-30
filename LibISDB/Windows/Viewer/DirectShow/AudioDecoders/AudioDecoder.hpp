@@ -89,6 +89,7 @@ namespace LibISDB::DirectShow
 
 		virtual bool GetChannelMap(int Channels, int *pMap) const { return false; }
 		virtual bool GetDownmixInfo(ReturnArg<DownmixInfo> Info) const { return false; }
+		virtual int GetPendingOutputFrames() const { return 0; }
 
 		bool GetAudioInfo(ReturnArg<AudioInfo> Info) const;
 

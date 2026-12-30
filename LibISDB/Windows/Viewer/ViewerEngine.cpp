@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+// Same-mux service-switch flush based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 /**
  @file   ViewerEngine.cpp
  @brief  ビューアエンジン
@@ -293,6 +294,13 @@ void ViewerEngine::OnServiceChanged(uint16_t ServiceID)
 	if ((m_pViewer != nullptr) && (m_pAnalyzer != nullptr)) {
 		m_pViewer->Set1SegMode(m_pAnalyzer->Is1SegService(m_pAnalyzer->GetServiceIndexByID(ServiceID)));
 	}
+}
+
+
+void ViewerEngine::OnServiceSwitched(uint16_t ServiceID)
+{
+	if (m_pViewer != nullptr)
+		m_pViewer->Flush();
 }
 
 

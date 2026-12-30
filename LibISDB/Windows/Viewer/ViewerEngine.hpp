@@ -17,6 +17,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+// Same-mux service-switch flush based on the fix in TVTest-ISDBTb-Internacional by sbstian1 (GPL-2.0-or-later). See NOTICE.
 /**
  @file   ViewerEngine.hpp
  @brief  ビューアエンジン
@@ -67,6 +68,7 @@ namespace LibISDB
 	protected:
 		void OnFilterRegistered(FilterBase *pFilter, FilterGraph::IDType ID) override;
 		void OnServiceChanged(uint16_t ServiceID) override;
+		void OnServiceSwitched(uint16_t ServiceID) override;
 		void OnVideoStreamTypeChanged(uint8_t StreamType) override;
 		void OnAudioStreamTypeChanged(uint8_t StreamType) override;
 
